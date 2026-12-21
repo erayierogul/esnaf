@@ -14,7 +14,21 @@ export const SACLAR = ["#2b1d14", "#5a3a22", "#9a6b3f", "#d9b26b", "#1a1a1a", "#
 export const USTLER = ["#d64545", "#2f6fb3", "#3c9a5f", "#e0a92e", "#7b4fb3", "#e46aa3", "#2e3a48", "#f2efe6", "#1aa3a3"];
 export const ALTLAR = ["#2e3a48", "#3b4f73", "#5b4636", "#222", "#6b6f75"];
 
-const mat = (renk: string) => new THREE.MeshLambertMaterial({ color: renk });
+// Malzeme ve geometriler bütün karakterler arasında paylaşılır. Her müşteri için yenisini yaratmak
+// GPU belleğini sürekli büyütüyor, telefonda sayfa bir süre sonra çöküyordu.
+const MATLAR = new Map<string, THREE.MeshLambertMaterial>();
+const mat = (renk: string) => {
+  let m = MATLAR.get(renk);
+  if (!m) { m = new THREE.MeshLambertMaterial({ color: renk }); MATLAR.set(renk, m); }
+  return m;
+};
+const GEO = new Map<string, THREE.BufferGeometry>();
+const geo = (ad: string, yap: () => THREE.BufferGeometry) => {
+  let g = GEO.get(ad);
+  if (!g) { g = yap(); GEO.set(ad, g); }
+  return g;
+};
+const YANAK = new THREE.MeshLambertMaterial({ color: "#e88a7a", transparent: true, opacity: 0.55 });
 
 export function rastgeleGorunum(r: () => number): Gorunum {
   const s = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
@@ -39,62 +53,57 @@ export class Karakter {
   constructor(g: Gorunum, olcek = 1) {
     this.govde = new THREE.Group();
     this.grup.add(this.govde);
-    const bacakGeo = new THREE.BoxGeometry(0.16, 0.42, 0.18);
-    bacakGeo.translate(0, -0.21, 0);
+    const bacakGeo = geo("bacak", () => new THREE.BoxGeometry(0.16, 0.42, 0.18).translate(0, -0.21, 0));
     this.bacakL = new THREE.Mesh(bacakGeo, mat(g.alt));
     this.bacakR = new THREE.Mesh(bacakGeo, mat(g.alt));
     this.bacakL.position.set(-0.1, 0.46, 0);
     this.bacakR.position.set(0.1, 0.46, 0);
-    const ayakkabi = new THREE.BoxGeometry(0.17, 0.08, 0.24);
-    ayakkabi.translate(0, -0.42, 0.03);
+    const ayakkabi = geo("ayakkabi", () => new THREE.BoxGeometry(0.17, 0.08, 0.24).translate(0, -0.42, 0.03));
     this.bacakL.add(new THREE.Mesh(ayakkabi, mat("#2a2420")));
     this.bacakR.add(new THREE.Mesh(ayakkabi, mat("#2a2420")));
     this.govde.add(this.bacakL, this.bacakR);
 
-    const beden = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.5, 10), mat(g.ust));
+    const beden = new THREE.Mesh(geo("beden", () => new THREE.CylinderGeometry(0.24, 0.27, 0.5, 10)), mat(g.ust));
     beden.position.y = 0.7;
     this.govde.add(beden);
     if (g.onluk) {
-      const o = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.04), mat(g.onluk));
+      const o = new THREE.Mesh(geo("onluk", () => new THREE.BoxGeometry(0.36, 0.42, 0.04)), mat(g.onluk));
       o.position.set(0, 0.66, 0.25);
       this.govde.add(o);
     }
-    const kolGeo = new THREE.BoxGeometry(0.11, 0.42, 0.12);
-    kolGeo.translate(0, -0.19, 0);
+    const kolGeo = geo("kol", () => new THREE.BoxGeometry(0.11, 0.42, 0.12).translate(0, -0.19, 0));
     this.kolL = new THREE.Mesh(kolGeo, mat(g.ust));
     this.kolR = new THREE.Mesh(kolGeo, mat(g.ust));
     this.kolL.position.set(-0.32, 0.92, 0);
     this.kolR.position.set(0.32, 0.92, 0);
-    const el = new THREE.SphereGeometry(0.07, 6, 5);
-    el.translate(0, -0.42, 0);
+    const el = geo("el", () => new THREE.SphereGeometry(0.07, 6, 5).translate(0, -0.42, 0));
     this.kolL.add(new THREE.Mesh(el, mat(g.ten)));
     this.kolR.add(new THREE.Mesh(el, mat(g.ten)));
     this.govde.add(this.kolL, this.kolR);
 
     const kafa = new THREE.Group();
     kafa.position.y = 1.22;
-    kafa.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(g.ten)));
-    const goz = new THREE.SphereGeometry(0.04, 6, 5);
+    kafa.add(new THREE.Mesh(geo("kafa", () => new THREE.SphereGeometry(0.3, 14, 12)), mat(g.ten)));
+    const goz = geo("goz", () => new THREE.SphereGeometry(0.04, 6, 5));
     const gm = mat("#1d1b19");
     const g1 = new THREE.Mesh(goz, gm); g1.position.set(-0.1, 0.03, 0.27);
     const g2 = new THREE.Mesh(goz, gm); g2.position.set(0.1, 0.03, 0.27);
     kafa.add(g1, g2);
-    const yanak = new THREE.MeshLambertMaterial({ color: "#e88a7a", transparent: true, opacity: 0.55 });
-    const y1 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), yanak); y1.position.set(-0.17, -0.06, 0.24);
+    const y1 = new THREE.Mesh(geo("yanak", () => new THREE.SphereGeometry(0.045, 6, 5)), YANAK); y1.position.set(-0.17, -0.06, 0.24);
     const y2 = y1.clone(); y2.position.x = 0.17;
     kafa.add(y1, y2);
     if (g.sacTipi !== "kel") {
       const sm = mat(g.sac);
-      const ust = new THREE.Mesh(new THREE.SphereGeometry(0.315, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), sm);
+      const ust = new THREE.Mesh(geo("sac", () => new THREE.SphereGeometry(0.315, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)), sm);
       ust.rotation.x = -0.35;
       ust.position.set(0, 0.03, -0.03);
       kafa.add(ust);
       if (g.sacTipi === "uzun") {
-        const arka = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.2), sm);
+        const arka = new THREE.Mesh(geo("uzunsac", () => new THREE.BoxGeometry(0.58, 0.5, 0.2)), sm);
         arka.position.set(0, -0.15, -0.18);
         kafa.add(arka);
       } else if (g.sacTipi === "topuz") {
-        const t = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), sm);
+        const t = new THREE.Mesh(geo("topuz", () => new THREE.SphereGeometry(0.13, 8, 6)), sm);
         t.position.set(0, 0.3, -0.12);
         kafa.add(t);
       }

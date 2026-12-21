@@ -117,8 +117,9 @@ export class Dunya {
   private uzaklar = new Map<string, { k: Karakter; el: HTMLElement; g: string }>();
 
   constructor(private kap: HTMLElement, private etiketKatmani: HTMLElement, private olay: DunyaOlaylari, gorunum: Gorunum) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const telefon = Math.min(window.innerWidth, window.innerHeight) < 700;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !telefon, powerPreference: "low-power" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, telefon ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -130,7 +131,7 @@ export class Dunya {
     this.scene.add(this.hemi);
     this.gunes = new THREE.DirectionalLight("#fff4df", 2.2);
     this.gunes.castShadow = true;
-    this.gunes.shadow.mapSize.set(2048, 2048);
+    this.gunes.shadow.mapSize.set(telefon ? 1024 : 2048, telefon ? 1024 : 2048);
     const sc = this.gunes.shadow.camera;
     sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 120;
     this.gunes.shadow.bias = -0.0005;
@@ -384,6 +385,7 @@ export class Dunya {
     });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const m = this.icGrup.getObjectByName("menu") as THREE.Mesh;
+    (m.material as THREE.MeshBasicMaterial).map?.dispose();
     (m.material as THREE.MeshBasicMaterial).map = t;
     (m.material as THREE.MeshBasicMaterial).color.set("#fff");
     (m.material as THREE.MeshBasicMaterial).needsUpdate = true;
