@@ -283,7 +283,24 @@ const malOdemeIskontosuz = (x: number) => x / (1 - D.lonca.iskonto);
 
 // ---------- Ay sonu işlemi ----------
 
-export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
+/** Online sezonda sunucunun motora verdiği ek bilgi: aynı sokakta aynı işi yapan diğer oyuncular. */
+export interface AyEk {
+  oyuncuRakipler?: RakipAyar[];
+  /** Gerçek oyuncu arttıkça yapay rakip azalır: en fazla bu kadar NPC rakip hesaba katılır. */
+  npcSiniri?: number;
+}
+
+/** Bu şirketin diğer oyunculara rakip olarak görünen özeti (son ayın değerleri). */
+export function rakipOzeti(s: OyunDurumu, ad: string): RakipAyar {
+  const r = s.raporlar.at(-1);
+  const dk = MAHALLE.dukkanlar.find((d) => d.id === s.dukkanId);
+  return {
+    ad, kalite: r?.kalite ?? kalite(s), bilinirlik: s.bilinirlik, memnuniyet: s.memnuniyet,
+    konum: dk?.konum ?? 0.5, fiyatEndeksi: r?.fiyatEndeksi ?? 1, kapasite: r?.kapasite ?? 1000,
+  };
+}
+
+export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar, ek: AyEk = {}): OyunDurumu {
   if (onceki.bitti) return onceki;
   const s: OyunDurumu = structuredClone(onceki);
   const ay = s.ay + 1;
@@ -371,8 +388,10 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   // Yeni açılan dükkâna ilk aylarda merakla gelinir; etkisi 4 ayda söner.
   const yenilik = D.talep.yenilikBonusu * Math.max(0, 1 - (ay - 1) / 4);
   const oyuncuU = fayda(q, s.bilinirlik, s.memnuniyet, dk.konum, fe.ortalama, acikSaat) + yenilik;
-  const rakipU = s.rakipler.map((r) => (r.acik ? fayda(r.kalite, r.bilinirlik, r.memnuniyet, r.konum, r.fiyatEndeksi, 12) : -Infinity));
-  const payda = Math.exp(t.disariSecenekFaydasi) + Math.exp(oyuncuU) + rakipU.reduce((a, u) => a + Math.exp(u), 0);
+  let npcHak = ek.npcSiniri ?? Infinity;
+  const rakipU = s.rakipler.map((r) => (r.acik && npcHak-- > 0 ? fayda(r.kalite, r.bilinirlik, r.memnuniyet, r.konum, r.fiyatEndeksi, 12) : -Infinity));
+  const oyuncuRakipU = (ek.oyuncuRakipler ?? []).map((r) => fayda(r.kalite, r.bilinirlik, r.memnuniyet, r.konum, r.fiyatEndeksi, 12));
+  const payda = Math.exp(t.disariSecenekFaydasi) + Math.exp(oyuncuU) + [...rakipU, ...oyuncuRakipU].reduce((a, u) => a + Math.exp(u), 0);
   const pay = Math.exp(oyuncuU) / payda;
   const stok = T.stok[kararlar.stok];
   const talepEden = potansiyel * pay * ilkAy;
@@ -383,7 +402,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
 
   // Rakiplerin payı: çok düşük kalan rakip zamanla kapanır
   s.rakipler.forEach((r, i) => {
-    if (!r.acik) return;
+    if (!r.acik || rakipU[i] === -Infinity) return;
     const rp = Math.exp(rakipU[i]) / payda;
     r.dusukPayAy = rp < 0.06 ? r.dusukPayAy + 1 : 0;
     if (r.dusukPayAy >= 6) {
