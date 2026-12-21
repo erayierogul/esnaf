@@ -5,7 +5,8 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "test": "vitest run",
-    "denge": "tsx scripts/denge.ts"
+    "denge": "tsx scripts/denge.ts",
+    "sunucu:paketle": "esbuild src/sunucu/index.ts --bundle --minify --charset=utf8 --format=esm --platform=neutral --target=es2022 --legal-comments=none --outfile=supabase/functions/oyun/motor.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

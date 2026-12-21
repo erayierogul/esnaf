@@ -55,9 +55,53 @@ export function sezonAyiniKapat(sirketler: SirketSatiri[], kararlar: KararSatiri
       .map((o) => rakipOzeti(o.durum, o.ad));
     const npcSiniri = Math.max(0, ISLER[c.is_turu].rakipler.length - rakipler.length);
     const k = kararMap.get(c.id);
-    const temiz: Kararlar = k ? { ...c.durum.kararlar, ...k } : c.durum.kararlar;
+    const temiz: Kararlar = k ? kararTemizle(k, c.durum) : c.durum.kararlar;
     const durum = ayiKapat(c.durum, temiz, { oyuncuRakipler: rakipler, npcSiniri });
     sonuc.push({ id: c.id, durum, kararVerdi: !!k });
   }
   return { sonuc, sezonBitti: ay >= SEZON_AY };
+}
+
+const sayi = (x: unknown, min: number, max: number, vars = 0) => {
+  const n = typeof x === "number" && Number.isFinite(x) ? x : vars;
+  return Math.min(max, Math.max(min, n));
+};
+
+/** İstemciden gelen kararı güvenli hale getirir: bilinmeyen alanları atar, sayıları makul sınırlara çeker. */
+export function kararTemizle(ham: unknown, s: OyunDurumu): Kararlar {
+  const k = (ham && typeof ham === "object" ? ham : {}) as Record<string, any>;
+  const T = ISLER[s.isTuru ?? "kafe"];
+  const fiyatlar: Record<string, number> = {};
+  for (const u of T.urunler) {
+    const tavan = u.refFiyat * s.fiyatSeviyesi * 10;
+    fiyatlar[u.id] = Math.round(sayi(k.fiyatlar?.[u.id], 1, tavan, s.kararlar.fiyatlar[u.id]));
+  }
+  const personelIdleri = new Set(s.personel.map((p) => p.id));
+  const maasDegistir: Record<number, number> = {};
+  for (const [id, m] of Object.entries(k.maasDegistir ?? {})) {
+    if (personelIdleri.has(Number(id))) maasDegistir[Number(id)] = sayi(m, s.asgariBrut, s.asgariBrut * 5, s.asgariBrut);
+  }
+  return {
+    fiyatlar,
+    stok: ["az", "normal", "bol"].includes(k.stok) ? k.stok : s.kararlar.stok,
+    acikSaat: Math.round(sayi(k.acikSaat, 8, 16, s.kararlar.acikSaat)),
+    pazarlama: Math.round(sayi(k.pazarlama, 0, 500_000 * s.fiyatSeviyesi, s.kararlar.pazarlama)),
+    isAl: Array.isArray(k.isAl) ? k.isAl.filter((t: unknown) => t === "cirak" || t === "deneyimli").slice(0, 3) : [],
+    isCikar: Array.isArray(k.isCikar) ? k.isCikar.filter((id: unknown) => personelIdleri.has(id as number)) : [],
+    maasDegistir,
+    krediCek: Math.round(sayi(k.krediCek, 0, 1_000_000 * s.fiyatSeviyesi)),
+    limitedeGec: k.limitedeGec === true,
+    sahibeCek: Math.round(sayi(k.sahibeCek, 0, 1e9)),
+    loncayaKatil: k.loncayaKatil === true,
+    loncadanAyril: k.loncadanAyril === true,
+    loncaBorcAl: Math.round(sayi(k.loncaBorcAl, 0, 1e9)),
+    tadilatYenile: k.tadilatYenile === true,
+    ekipmanAl: k.ekipmanAl === true,
+  };
+}
+
+/** Herkese açık özet: diğer oyuncular bunu görür, kasa ve borç görünmez. */
+export function herkeseAcikOzet(s: OyunDurumu) {
+  const r = s.raporlar.at(-1);
+  return { ay: s.ay, itibar: Math.round(s.itibar ?? 50), musteri: r?.musteri ?? 0, memnuniyet: Math.round(s.memnuniyet * 100), bitti: s.bitti, iflas: s.iflas, rozet: s.lonca?.rozet ?? 0 };
 }
