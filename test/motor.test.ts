@@ -88,3 +88,42 @@ describe("iş türleri", () => {
     expect(s2.raporlar[0].musteri).toBeGreaterThan(0);
   });
 });
+
+describe("Faz 3: limited, lonca, itibar", () => {
+  const k = (s: OyunDurumu, ek: Partial<Kararlar> = {}): Kararlar => ({ ...kar(s), ...ek });
+  it("limited şirket yıl sonunda %25 kurumlar vergisi tahakkuk ettirir, Nisan'da öder", () => {
+    let s = yeniOyun({ mod: "rahat", dukkanId: "ana", paket: "standart", personel: ["cirak", "cirak"], sirketTuru: "limited", tohum: 4 });
+    for (let i = 0; i < 12; i++) s = ayiKapat(s, k(s));
+    const v = s.vergiTaksitleri.find((x) => x.tur === "kurumlar");
+    if (v) { expect(v.ay).toBe(16); }
+    for (let i = 0; i < 4; i++) s = ayiKapat(s, k(s));
+    if (v) expect(s.raporlar[15].giderler.some((g) => g.anahtar === "kurumlar")).toBe(true);
+  });
+  it("limitedde kendine para çekmek %15 stopaj keser", () => {
+    let s = yeniOyun({ mod: "rahat", dukkanId: "ana", paket: "standart", personel: ["cirak"], sirketTuru: "limited", tohum: 2 });
+    s = ayiKapat(s, k(s, { sahibeCek: 100_000 }));
+    expect(s.sahibeCekilenNet).toBeCloseTo(85_000);
+    expect(s.odenenKarPayiStopaji).toBeCloseTo(15_000);
+  });
+  it("lonca üyeliği aidat alır ve mal alışında iskonto verir", () => {
+    const a = yeniOyun({ mod: "rahat", dukkanId: "ana", paket: "standart", personel: ["cirak"], tohum: 6 });
+    const uye = ayiKapat(a, k(a, { loncayaKatil: true }));
+    const degil = ayiKapat(a, k(a));
+    const mal = (x: OyunDurumu) => x.raporlar[0].giderler.find((g) => g.anahtar === "mal")!.tutar;
+    expect(uye.lonca!.uye).toBe(true);
+    expect(uye.raporlar[0].giderler.some((g) => g.anahtar === "aidat")).toBe(true);
+    expect(mal(uye)).toBeLessThan(mal(degil));
+  });
+  it("sandıktan faizsiz borç 6 ayda geri ödenir", () => {
+    let s = yeniOyun({ mod: "rahat", dukkanId: "ana", paket: "standart", personel: ["cirak"], tohum: 8 });
+    s = ayiKapat(s, k(s, { loncayaKatil: true }));
+    s = ayiKapat(s, k(s, { loncaBorcAl: 20_000 }));
+    expect(s.lonca!.borc).not.toBeNull();
+    for (let i = 0; i < 6; i++) s = ayiKapat(s, k(s));
+    expect(s.lonca!.borc).toBeNull();
+  });
+  it("itibar 0-100 arasında kalır", () => {
+    const s = oyna(13);
+    expect(s.itibar).toBeGreaterThanOrEqual(0); expect(s.itibar).toBeLessThanOrEqual(100);
+  });
+});

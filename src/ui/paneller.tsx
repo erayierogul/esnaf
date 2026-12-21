@@ -191,6 +191,8 @@ export function Rapor({ r, s }: { r: AyRaporu; s: OyunDurumu }) {
           <Metrik ad="Kalite" deger={yuzde(r.kalite)} />
           <Metrik ad="Memnuniyet" deger={yuzde(r.memnuniyet)} />
           <Metrik ad="Bilinirlik" deger={yuzde(r.bilinirlik)} />
+          <Metrik ad="İtibar" deger={`${Math.round(r.itibar ?? 50)}/100`} />
+          {r.hedefSonuc && <Metrik ad="Lonca hedefi" deger={r.hedefSonuc.basari ? "Başarıldı ★" : "Tutmadı"} alt={r.hedefSonuc.metin} />}
           <Metrik ad="Fiyat seviyen" deger={`${r.fiyatEndeksi >= 1 ? "+" : ""}${Math.round((r.fiyatEndeksi - 1) * 100)}%`} alt="mahalle ortalamasına göre" />
         </div>
         <Tablo satirlar={[
@@ -270,8 +272,12 @@ export function SezonSonu({ s }: { s: OyunDurumu }) {
         ["Başlangıç birikimi", tl(s.baslangicSermaye)],
         ["Sezon sonu net varlık (nakit + depozito − borçlar − ödenecek vergi)", tl(o.netVarlik)],
         ["Toplam kazanç", tl(o.kazanc)],
-        ["Aylık ortalama kazanç (sen maaş almadın)", tl(o.aylikKazanc)],
-        ["Ödenen gelir vergisi", tl(o.odenenGelirVergisi)],
+        ["Aylık ortalama kazanç", tl(o.aylikKazanc)],
+        [o.sirketTuru === "limited" ? "Ödenen gelir/kurumlar vergisi" : "Ödenen gelir vergisi", tl(o.odenenGelirVergisi)],
+        ["Kendine çektiğin (net)", tl(o.sahibeCekilen)],
+        ...(o.sirketTuru === "limited" ? [["Kalan kâr dağıtılırsa stopaj", tl(o.dagitimStopaji)] as [string, string]] : []),
+        ["İtibar", `${Math.round(o.itibar)}/100`],
+        ["Lonca rozetleri", String(o.rozet)],
         ["En sıkışık an (nakit)", tl(o.enDusukNakit)],
       ]} />
       <p className="soluk">Esnaf Karnesi ve paylaşım kartı Faz 1'de gelecek. Bu bir simülasyondur, gerçek talebi tahmin etmez.</p>

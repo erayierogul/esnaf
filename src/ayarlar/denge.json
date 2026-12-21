@@ -56,5 +56,34 @@
   },
   "yasam": {
     "sahipCekisOrani": 0
+  },
+  "itibar": {
+    "baslangic": 50,
+    "kmh": -3,
+    "zamanindaOdeme": 0.5,
+    "istifa": -2,
+    "memnuniyetYuksek": 1,
+    "memnuniyetDusuk": -2,
+    "loncaGecikme": -8,
+    "loncaOdeme": 1,
+    "hedef": 2,
+    "faizEtkisi": 0.5
+  },
+  "lonca": {
+    "ad": "Bahçelievler Ahi Ocağı",
+    "aidat": 2500,
+    "iskonto": 0.04,
+    "npcUye": 5,
+    "borcTaksit": 6,
+    "maxBorcCarpani": 4,
+    "uyeler": [
+      "Fırıncı Hasan",
+      "Berber Kemal",
+      "Bakkal Murat",
+      "Eczacı Ayla",
+      "Büfeci Ali",
+      "Terzi Nermin",
+      "Çiçekçi Selim"
+    ]
   }
 }

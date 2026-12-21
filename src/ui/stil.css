@@ -123,3 +123,11 @@ html, body, #root { height: 100%; overflow: hidden; }
   .alt-menu { left: 50%; right: auto; transform: translateX(-50%); bottom: 12px; border-radius: 16px; border: 1px solid var(--cizgi); width: 560px; box-shadow: 0 4px 20px rgba(0,0,0,.18); }
   .yonlendirme { bottom: 90px; }
 }
+.itibar { height: 12px; border-radius: 99px; background: var(--zemin); overflow: hidden; }
+.itibar div { height: 100%; background: var(--vurgu); border-radius: 99px; }
+.liste-madde { padding-left: 18px; } .liste-madde li { margin: 4px 0; }
+.mesaj { border-left: 3px solid var(--cizgi); padding: 2px 10px; margin: 8px 0; } .mesaj p { margin: 2px 0 0; }
+.mesaj small { display: inline; }
+.secenekler.iki { grid-template-columns: 1fr 1fr; }
+.sayfa-ust { gap: 8px; } .sayfa-ust b { flex: 1; }
+.alt-menu button { font-size: 14px; }

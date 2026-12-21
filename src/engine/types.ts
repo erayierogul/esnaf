@@ -29,6 +29,18 @@ export type Mod = "zor" | "normal" | "rahat";
 export type PaketId = "ekonomik" | "standart" | "iddiali";
 export type StokSeviye = "az" | "normal" | "bol";
 export type PersonelTipi = "cirak" | "deneyimli";
+export type SirketTuru = "sahis" | "limited";
+export type HedefTuru = "memnuniyet" | "pazarlama" | "adilFiyat" | "adilMaas";
+
+export interface Lonca {
+  uye: boolean;
+  uyelikAyi: number;
+  sandik: number;
+  borc: { kalan: number; taksit: number; kalanTaksit: number } | null;
+  hedef: { tur: HedefTuru; metin: string } | null;
+  rozet: number;
+  mesajlar: { kim: string; metin: string; ay: number }[];
+}
 
 export interface Personel {
   id: number;
@@ -50,6 +62,11 @@ export interface Kararlar {
   isCikar?: number[]; // personel id
   maasDegistir?: Record<number, number>;
   krediCek?: number; // TL, 12 ay vadeli
+  limitedeGec?: boolean; // gelecek Ocak'tan itibaren limited şirket
+  sahibeCek?: number; // işletmeden kendine çektiğin para (limitedde kâr payı)
+  loncayaKatil?: boolean;
+  loncadanAyril?: boolean;
+  loncaBorcAl?: number;
   tadilatYenile?: boolean;
   ekipmanAl?: boolean;
 }
@@ -71,6 +88,7 @@ export interface Rakip {
 }
 
 export interface Kredi {
+  oran?: number;
   anapara: number;
   kalanAnapara: number;
   taksit: number;
@@ -116,6 +134,8 @@ export interface AyRaporu {
   bilinirlik: number;
   fiyatEndeksi: number;
   fiyatSeviyesi: number;
+  itibar?: number;
+  hedefSonuc?: { metin: string; basari: boolean };
   kapasite: number;
   olaylar: Olay[];
   ozet: string;
@@ -154,8 +174,14 @@ export interface OyunDurumu {
   devredenKdv: number;
   yilKari: number; // içinde bulunulan yılın birikmiş matrahı
   zararlar: { yil: number; tutar: number }[];
-  vergiTaksitleri: { ay: number; tutar: number; yil: number }[];
+  vergiTaksitleri: { ay: number; tutar: number; yil: number; tur?: "gelir" | "kurumlar" }[];
   odenenGelirVergisi: number;
+  sirketTuru?: SirketTuru;
+  sirketTuruGelecek?: SirketTuru;
+  itibar?: number; // 0-100
+  lonca?: Lonca;
+  sahibeCekilenNet?: number;
+  odenenKarPayiStopaji?: number;
   setupAmortisman: number; // aylık amortisman
   rakipler: Rakip[];
   bekleyenOlaylar: { id: string; ay: number; veri?: number }[];

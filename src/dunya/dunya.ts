@@ -32,7 +32,14 @@ export interface DunyaOlaylari {
   iceriGirdi: (ic: boolean) => void;
 }
 
+export interface DukkanGorunum { tabela: string; tente: string; cephe: string; susleme: "sade" | "cicek" | "isik" }
+export const TABELA_RENK = ["#2f6f8f", "#1f6b5c", "#8c2f39", "#5b3f8c", "#c9822b", "#2e3a48"];
+export const TENTE_RENK = ["#2f7d5b", "#c0392b", "#2f6fb3", "#e0a92e", "#7b4fb3", "#e46aa3", "#3b3b3b"];
+export const CEPHE_RENK = ["#efe3cf", "#f2efe6", "#d9c7b0", "#e9d3c9", "#d6e2dc", "#c9d4e0"];
+
 export interface DukkanBilgisi {
+  gorunum?: DukkanGorunum;
+  yeniRakipAd?: string;
   yerId: string;
   isTuru: IsTuruId;
   davranis: "otur" | "berber" | "alisveris";
@@ -84,6 +91,7 @@ export class Dunya {
   private duzen: IcDuzen | null = null;
   private bilgi: DukkanBilgisi | null = null;
   private tabelalar = new Map<string, THREE.Mesh>();
+  private parcalar = new Map<string, { bina: THREE.Mesh; tente: THREE.Mesh; susleme: THREE.Group; on: number; yon: number; x: number }>();
   private vurgular = new Map<string, THREE.Mesh>();
   private kapilar = new Map<string, THREE.Vector3>();
   private etiketler: { el: HTMLElement; obj?: THREE.Object3D; pos?: THREE.Vector3; omur?: number; yas?: number; dy?: number }[] = [];
@@ -237,6 +245,7 @@ export class Dunya {
     const yuk = kat * KAT_Y + (y.kuzey ? 0 : 0.9);
     const duvarRenk = ["#efe3cf", "#e7d7c1", "#d9c7b0", "#efe9df", "#e4d2bd", "#f0dcc5"][Math.abs(Math.round(y.x)) % 6];
     const bina = new THREE.Mesh(new THREE.BoxGeometry(7.4, yuk, BINA_G), lam(duvarRenk));
+    bina.userData.varsayilan = duvarRenk;
     bina.position.set(y.x, yuk / 2, z0);
     bina.castShadow = true; bina.receiveShadow = true;
     g.add(bina);
@@ -267,6 +276,7 @@ export class Dunya {
     g.add(kapi);
     this.kapilar.set(y.id, new THREE.Vector3(y.x + 2.3, 0, on + yon * 0.9));
     const tente = new THREE.Mesh(new THREE.BoxGeometry(7, 0.12, 1.3), lam(y.renk));
+    tente.userData.varsayilan = y.renk;
     tente.position.set(y.x, 2.55, on + yon * 0.65);
     tente.rotation.x = yon * 0.25;
     tente.castShadow = true;
@@ -283,6 +293,9 @@ export class Dunya {
     }
     g.add(tabela);
     this.tabelalar.set(y.id, tabela);
+    const susleme = new THREE.Group();
+    g.add(susleme);
+    this.parcalar.set(y.id, { bina, tente, susleme, on, yon, x: y.x });
     // seçim vurgusu
     const v = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 40), new THREE.MeshBasicMaterial({ color: "#ffd54a", transparent: true, opacity: 0.9 }));
     v.rotation.x = -Math.PI / 2; v.position.set(y.x, 0.2, on + yon * 1.6); v.visible = false;
@@ -378,13 +391,42 @@ export class Dunya {
       const tab = this.tabelalar.get(y.id)!;
       const benim = b?.yerId === y.id;
       const rakip = y.id === "r-yeni" && b?.yeniRakip;
-      const yazi = benim ? b!.ad : rakip ? "Yeni Nesil Kahveci" : "KİRALIK";
-      const renk = benim ? "#2f6f8f" : rakip ? "#5b3f8c" : "#c0392b";
-      if (tab.userData.yazi !== yazi) {
+      const yazi = benim ? b!.ad : rakip ? b!.yeniRakipAd ?? "Yeni rakip" : "KİRALIK";
+      const renk = benim ? b!.gorunum?.tabela ?? "#2f6f8f" : rakip ? "#5b3f8c" : "#c0392b";
+      if (tab.userData.yazi !== yazi + renk) {
         (tab.material as THREE.MeshBasicMaterial).map?.dispose();
         (tab.material as THREE.MeshBasicMaterial).map = yaziDokusu(yazi, renk);
         (tab.material as THREE.MeshBasicMaterial).needsUpdate = true;
-        tab.userData.yazi = yazi;
+        tab.userData.yazi = yazi + renk;
+      }
+      // Dükkân görünümü: tente, cephe ve süsleme
+      const p = this.parcalar.get(y.id)!;
+      const gr = benim ? b!.gorunum : undefined;
+      (p.tente.material as THREE.MeshLambertMaterial).color.set(gr?.tente ?? (p.tente.userData.varsayilan as string));
+      (p.bina.material as THREE.MeshLambertMaterial).color.set(gr?.cephe ?? (p.bina.userData.varsayilan as string));
+      const sus = gr?.susleme ?? "sade";
+      if (p.susleme.userData.tur !== sus) {
+        p.susleme.clear();
+        p.susleme.userData.tur = sus;
+        if (sus === "cicek") {
+          for (const dx of [-2.6, -0.4, 1.2]) {
+            const kasa = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 0.4), lam("#8a5a3c"));
+            kasa.position.set(p.x + dx, 0.3, p.on + p.yon * 0.45);
+            p.susleme.add(kasa);
+            for (let i = 0; i < 4; i++) {
+              const c = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), lam(["#e46aa3", "#f2d04a", "#d64545", "#ffffff"][i]));
+              c.position.set(p.x + dx - 0.38 + i * 0.25, 0.58, p.on + p.yon * 0.45);
+              p.susleme.add(c);
+            }
+          }
+        } else if (sus === "isik") {
+          for (let i = 0; i < 16; i++) {
+            const t = i / 15;
+            const l = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: ["#ffd54a", "#ff8a80", "#8fd3ff"][i % 3] }));
+            l.position.set(p.x - 3.4 + t * 6.8, 2.35 - Math.sin(t * Math.PI * 3) ** 2 * 0.25, p.on + p.yon * 1.25);
+            p.susleme.add(l);
+          }
+        }
       }
     }
     const yeniDuzen = b && (!eski || eski.sandalye !== b.sandalye || eski.isTuru !== b.isTuru);

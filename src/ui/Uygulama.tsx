@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { D, ISLER, K, MAHALLE, SEZON_AY, ayiKapat, kurulumMaliyeti, tur, yeniOyun } from "../engine/oyun";
 import { isverenMaliyeti } from "../engine/vergi";
-import type { IsTuruId, Kararlar as KararTipi, Mod, OyunDurumu, PaketId, PersonelTipi } from "../engine/types";
-import { Dunya, YERLER, type DukkanBilgisi, type Yer } from "../dunya/dunya";
+import type { IsTuruId, Kararlar as KararTipi, Mod, OyunDurumu, PaketId, PersonelTipi, SirketTuru } from "../engine/types";
+import { Dunya, YERLER, type DukkanBilgisi, type DukkanGorunum, type Yer } from "../dunya/dunya";
+import { DukkanPaneli, LoncaPaneli, VARSAYILAN_GORUNUM } from "./esnaf";
 import { ALTLAR, SACLAR, TENLER, USTLER, type Gorunum } from "../dunya/karakter";
 import { Gecmis, Kararlar, Rapor, Sayac, SezonSonu, Tablo, ayAdi, tl } from "./paneller";
 
 const ANAHTAR = "esnaf-sim-faz0";
 const PROFIL = "esnaf-sim-profil";
 
-interface Profil { ad: string; kafeAdi: string; gorunum: Gorunum }
+interface Profil { ad: string; kafeAdi: string; gorunum: Gorunum; dukkan?: DukkanGorunum }
 interface Kayit { oyun: OyunDurumu | null; profil: Profil | null }
 
 declare global { interface Window { claude?: { hot?: { data?: Kayit; snapshot: (f: () => unknown) => void } }; dunya?: Dunya } }
@@ -32,10 +33,12 @@ function dukkanBilgisi(s: OyunDurumu, p: Profil): DukkanBilgisi {
     pazarPayi: son?.pazarPayi ?? 0.05,
     menu: tur(s).urunler.map((u) => ({ ad: u.ad.split(" /")[0].split(",")[0], fiyat: s.kararlar.fiyatlar[u.id] ?? u.refFiyat })),
     yeniRakip: s.rakipler.some((r) => r.yerId === "r-yeni"),
+    yeniRakipAd: tur(s).yeniRakip.ad,
+    gorunum: p.dukkan ?? VARSAYILAN_GORUNUM,
   };
 }
 
-type Panel = null | "kararlar" | "rapor" | "gecmis" | "bilgi";
+type Panel = null | "kararlar" | "rapor" | "gecmis" | "bilgi" | "dukkan" | "lonca";
 
 export function Uygulama() {
   const ilk = window.claude?.hot?.data;
@@ -133,7 +136,8 @@ export function Uygulama() {
       {panel && (
         <div className="sayfa" role="dialog">
           <div className="sayfa-ust">
-            <b>{panel === "kararlar" ? "Bu ayın kararları" : panel === "rapor" ? "Ay sonu raporu" : panel === "gecmis" ? "Geçmiş" : bilgiYer?.ad}</b>
+            <b>{{ kararlar: "Bu ayın kararları", rapor: "Ay sonu raporu", gecmis: "Geçmiş", dukkan: "Dükkânım ve şirketim", lonca: "Ahi Ocağı" }[panel as string] ?? bilgiYer?.ad}</b>
+            {(panel === "rapor" || panel === "gecmis") && <button className="bag" onClick={() => setPanel(panel === "rapor" ? "gecmis" : "rapor")}>{panel === "rapor" ? "Geçmiş aylar →" : "← Son rapor"}</button>}
             <button className="kapat" aria-label="Kapat" onClick={() => setPanel(null)}>×</button>
           </div>
           <div className="sayfa-ic">
@@ -142,15 +146,17 @@ export function Uygulama() {
             {panel === "rapor" && (rapor ? <Rapor r={rapor} s={oyun} /> : <section className="kart"><p>Henüz rapor yok. Kararlarını verip ilk ayı kapat.</p></section>)}
             {panel === "gecmis" && <Gecmis s={oyun} sec={(a) => { setSecAy(a); setPanel("rapor"); }} />}
             {panel === "bilgi" && bilgiYer && <YerBilgisi y={bilgiYer} s={oyun} />}
+            {panel === "dukkan" && k && <DukkanPaneli s={oyun} k={k} setK={setK} gorunum={profil.dukkan ?? VARSAYILAN_GORUNUM} setGorunum={(g) => setProfil({ ...profil, dukkan: g })} />}
+            {panel === "lonca" && k && !oyun.bitti && <LoncaPaneli s={oyun} k={k} setK={setK} />}
             {oyun.bitti && <button className="ana" onClick={yeniOyunaBasla}>Yeni sezona başla</button>}
           </div>
         </div>
       )}
 
       <nav className="alt-menu">
-        <button className={panel === "kararlar" ? "aktif" : ""} onClick={() => setPanel(panel === "kararlar" ? null : "kararlar")}>Kararlar</button>
-        <button className={panel === "rapor" ? "aktif" : ""} onClick={() => { setSecAy(null); setPanel(panel === "rapor" ? null : "rapor"); }}>Rapor</button>
-        <button className={panel === "gecmis" ? "aktif" : ""} onClick={() => setPanel(panel === "gecmis" ? null : "gecmis")}>Geçmiş</button>
+        {([["kararlar", "Kararlar"], ["dukkan", "Dükkân"], ["lonca", "Lonca"], ["rapor", "Rapor"]] as [Panel, string][]).map(([id, ad]) => (
+          <button key={id} className={panel === id || (id === "rapor" && panel === "gecmis") ? "aktif" : ""} onClick={() => { setSecAy(null); setPanel(panel === id ? null : id); }}>{ad}</button>
+        ))}
         {!oyun.bitti
           ? <button className="ay-kapat" onClick={kapat}>{ayAdi(oyun.ay + 1).split(" ")[0]} ayını kapat →</button>
           : <button className="ay-kapat" onClick={yeniOyunaBasla}>Yeni sezon</button>}
@@ -191,6 +197,7 @@ function Kurulum({ profil, basla, secili, setSecili, kurulumRef, gorunumDegisti 
   const [p, setP] = useState<Profil>(profil);
   const [mod, setMod] = useState<Mod>("normal");
   const [isTuru, setIsTuru] = useState<IsTuruId>("kafe");
+  const [sirket, setSirket] = useState<SirketTuru>("sahis");
   const T = ISLER[isTuru];
   const [paket, setPaket] = useState<PaketId>("standart");
   const [cirak, setCirak] = useState(1);
@@ -198,7 +205,7 @@ function Kurulum({ profil, basla, secili, setSecili, kurulumRef, gorunumDegisti 
   kurulumRef.current = (id) => { setSecili(id); setAdim(3); };
   const g = p.gorunum;
   const setG = (x: Partial<Gorunum>) => { const yeni = { ...g, ...x }; setP({ ...p, gorunum: yeni }); gorunumDegisti(yeni); };
-  const kur = kurulumMaliyeti(secili, paket, isTuru);
+  const kur = kurulumMaliyeti(secili, paket, isTuru, sirket);
   const sermaye = MAHALLE.modlar[mod].sermaye;
   const kalan = sermaye - kur.toplam;
   const dk = MAHALLE.dukkanlar.find((d) => d.id === secili)!;
@@ -286,6 +293,11 @@ function Kurulum({ profil, basla, secili, setSecili, kurulumRef, gorunumDegisti 
                   </button>
                 ))}
               </div>
+              <h2 style={{ marginTop: 14 }}>Şirket türü</h2>
+              <div className="secenekler iki">
+                <button className={sirket === "sahis" ? "sec aktif" : "sec"} onClick={() => setSirket("sahis")}><b>Şahıs şirketi</b><span>Kuruluş ucuz, gelir vergisi %15-40</span></button>
+                <button className={sirket === "limited" ? "sec aktif" : "sec"} onClick={() => setSirket("limited")}><b>Limited</b><span>+{tl(K.limited.kurulusMasrafi)} kuruluş, kurumlar vergisi %25, kâr payında %15 stopaj</span></button>
+              </div>
               <h2 style={{ marginTop: 14 }}>Personel</h2>
               <Sayac ad={`${T.personel.cirak} (${tl(isverenMaliyeti(K.asgariUcret.brut, K))}/ay)`} deger={cirak} set={setCirak} />
               <Sayac ad={`${T.personel.deneyimli} (${tl(isverenMaliyeti(K.asgariUcret.brut * 1.3, K))}/ay)`} deger={deneyimli} set={setDeneyimli} />
@@ -296,12 +308,13 @@ function Kurulum({ profil, basla, secili, setSecili, kurulumRef, gorunumDegisti 
                 [`Depozito (${D.giderler.depozitoKira} kira)`, "−" + tl(kur.depozito)],
                 ["Ruhsat ve harçlar", "−" + tl(kur.ruhsat)],
                 ["Tadilat ve demirbaş", "−" + tl(kur.tadilat)],
+                ...(kur.sirket ? [["Limited şirket kuruluşu", "−" + tl(kur.sirket)] as [string, string]] : []),
               ]} toplam={["Kepenk açarken kasanda", tl(kalan)]} negatif={kalan < 0} />
               <p className="soluk">Aylık sabit giderin kabaca {tl(kabaSabit)}. Kasandaki para bunun {kalan > 0 ? (kalan / kabaSabit).toFixed(1) : 0} katı.</p>
               <div className="satirbtn"><button className="bag" onClick={() => setAdim(3)}>← Geri</button>
                 <button className="ana" disabled={kalan < 0} onClick={() => {
                   const pr = { ...p, ad: p.ad.trim() || "Esnaf", kafeAdi: p.kafeAdi.trim() || { kafe: "Kahve Durağı", firin: "Taş Fırın", berber: "Usta Berber", bakkal: "Güven Market", bufe: "Durak Büfe" }[isTuru] };
-                  basla(pr, yeniOyun({ isTuru, mod, dukkanId: secili, paket, personel: [...Array(cirak).fill("cirak"), ...Array(deneyimli).fill("deneyimli")] as PersonelTipi[] }));
+                  basla(pr, yeniOyun({ isTuru, sirketTuru: sirket, mod, dukkanId: secili, paket, personel: [...Array(cirak).fill("cirak"), ...Array(deneyimli).fill("deneyimli")] as PersonelTipi[] }));
                 }}>{kalan < 0 ? "Birikimin yetmiyor" : "Kepenk aç"}</button></div>
             </section>
           </>

@@ -9,7 +9,7 @@ import mahalleJson from "../ayarlar/mahalle.json";
 import { monthRng } from "./rng";
 import { bagkurPrimi, cikisTazminati, gelirVergisi, isverenMaliyeti, kiraBrut } from "./vergi";
 import type {
-  AyRaporu, GiderSatiri, IsTuru, IsTuruId, Kararlar, Mod, Olay, OyunDurumu, PaketId, Personel, PersonelTipi, Rakip, RakipAyar,
+  AyRaporu, GiderSatiri, HedefTuru, IsTuru, IsTuruId, Kararlar, Lonca, Mod, Olay, SirketTuru, OyunDurumu, PaketId, Personel, PersonelTipi, Rakip, RakipAyar,
 } from "./types";
 
 export const K = kurallar2026;
@@ -31,6 +31,7 @@ export interface KurulumSecimi {
   paket: PaketId;
   personel: PersonelTipi[];
   isTuru?: IsTuruId;
+  sirketTuru?: SirketTuru;
   tohum?: number;
 }
 
@@ -43,12 +44,13 @@ export function varsayilanFiyatlar(fiyatSeviyesi = 1, isTuru: IsTuruId = "kafe")
 }
 
 /** Kepenk açmadan önceki tek seferlik masraflar. */
-export function kurulumMaliyeti(dukkanId: string, paket: PaketId, isTuru: IsTuruId = "kafe") {
+export function kurulumMaliyeti(dukkanId: string, paket: PaketId, isTuru: IsTuruId = "kafe", sirketTuru: SirketTuru = "sahis") {
   const dk = MAHALLE.dukkanlar.find((d) => d.id === dukkanId)!;
   const p = ISLER[isTuru].paketler[paket];
   const depozito = dk.netKira * D.giderler.depozitoKira;
   const ruhsat = D.giderler.ruhsatHarci;
-  return { depozito, ruhsat, tadilat: p.maliyet, toplam: depozito + ruhsat + p.maliyet };
+  const sirket = sirketTuru === "limited" ? K.limited.kurulusMasrafi : 0;
+  return { depozito, ruhsat, tadilat: p.maliyet, sirket, toplam: depozito + ruhsat + p.maliyet + sirket };
 }
 
 const personelAdlari = ["Elif", "Mert", "Zeynep", "Burak", "Ayşe", "Emre", "Selin", "Can", "Deniz", "Kaan", "Ece", "Onur"];
@@ -73,7 +75,8 @@ export function yeniOyun(secim: KurulumSecimi): OyunDurumu {
   const T = ISLER[isTuru];
   const paket = T.paketler[secim.paket];
   const sermaye = MAHALLE.modlar[secim.mod].sermaye;
-  const kur = kurulumMaliyeti(secim.dukkanId, secim.paket, isTuru);
+  const sirketTuru = secim.sirketTuru ?? "sahis";
+  const kur = kurulumMaliyeti(secim.dukkanId, secim.paket, isTuru, sirketTuru);
   const s: OyunDurumu = {
     surum: 1,
     tohum,
@@ -103,10 +106,15 @@ export function yeniOyun(secim: KurulumSecimi): OyunDurumu {
     asgariNet: K.asgariUcret.net,
     // Tadilat faturası KDV dahil; içindeki KDV indirilecek KDV olarak devreder.
     devredenKdv: kur.tadilat - kur.tadilat / (1 + K.kdv.genel),
-    yilKari: -kur.ruhsat,
+    yilKari: -kur.ruhsat - kur.sirket,
     zararlar: [],
     vergiTaksitleri: [],
     odenenGelirVergisi: 0,
+    sirketTuru,
+    itibar: D.itibar.baslangic,
+    lonca: yeniLonca(),
+    sahibeCekilenNet: 0,
+    odenenKarPayiStopaji: 0,
     setupAmortisman: kur.tadilat / (1 + K.kdv.genel) / (K.amortismanYili * 12),
     rakipler: T.rakipler.map((n, i) => ({
       ...n, tabanEndeks: n.fiyatEndeksi, fiyatlamaPeriyodu: 3 + (i % 3), acik: true, dusukPayAy: 0, sonFiyatAyi: 0,
@@ -121,6 +129,29 @@ export function yeniOyun(secim: KurulumSecimi): OyunDurumu {
   for (const tip of secim.personel) s.personel.push(yeniPersonel(s, tip, 1));
   return s;
 }
+
+export function yeniLonca(): Lonca {
+  return { uye: false, uyelikAyi: 0, sandik: D.lonca.aidat * D.lonca.npcUye * 6, borc: null, hedef: null, rozet: 0, mesajlar: [] };
+}
+
+/** Kredi faizi itibara bağlı: itibar 100 → %25 ucuz, 0 → %25 pahalı. */
+export function krediOrani(itibar: number) {
+  return D.faiz.krediAylik * (1 + D.itibar.faizEtkisi * (0.5 - itibar / 100));
+}
+
+/** Loncadan alınabilecek en yüksek faizsiz borç. */
+export function loncaBorcLimiti(s: OyunDurumu) {
+  const l = s.lonca;
+  if (!l?.uye || l.borc) return 0;
+  return Math.max(0, Math.min(l.sandik, D.lonca.aidat * s.fiyatSeviyesi * D.lonca.maxBorcCarpani * 10 * ((s.itibar ?? 50) / 50)));
+}
+
+const HEDEFLER: { tur: HedefTuru; metin: string }[] = [
+  { tur: "memnuniyet", metin: "Bu ay müşteri memnuniyetini %70'in üstünde tut." },
+  { tur: "pazarlama", metin: "Mahalle tanıtım günü: bu ay pazarlamaya en az 10.000 TL (bugünün parasıyla) ayır." },
+  { tur: "adilFiyat", metin: "Ahilik ilkesi: bu ay fiyatların mahalle ortalamasının %5 altı ile %10 üstü arasında olsun." },
+  { tur: "adilMaas", metin: "Çırağını gözet: bu ay hiçbir çalışanın maaşı piyasanın altında olmasın." },
+];
 
 export function takvim(ay: number) {
   return { yil: BASLANGIC_YILI + Math.floor((ay - 1) / 12), takvimAyi: ((ay - 1) % 12) + 1 };
@@ -224,6 +255,10 @@ function olaylariIsle(s: OyunDurumu, ay: number, olaylar: Olay[]) {
   }
 
   // Ocak: asgari ücret zammı ve Bağ-Kur artışı
+  if (takvimAyi === 1 && ay > 1 && s.sirketTuruGelecek && s.sirketTuruGelecek !== s.sirketTuru) {
+    s.sirketTuru = s.sirketTuruGelecek;
+    olaylar.push({ id: "limited", baslik: "Artık limited şirketsin", tur: "bilgi", metin: "Bu yıldan itibaren kârın %25 kurumlar vergisine tabi. Kendine para çektiğinde %15 kâr payı stopajı kesilecek." });
+  }
   if (takvimAyi === 1 && ay > 1) {
     const z = D.enflasyon.yeniYilAsgariUcretZammi;
     s.asgariBrut *= 1 + z;
@@ -243,6 +278,8 @@ function olaylariIsle(s: OyunDurumu, ay: number, olaylar: Olay[]) {
     olaylar.push({ id: "kira", baslik: "Kira sözleşmesi yenilendi", tur: ekstra ? "kotu" : "bilgi", metin: `Ev sahibi kirayı %${Math.round(artis * 100)} artırdı. Yeni net kira ${fmt(s.netKira)}.${ekstra ? " Enflasyonun üstünde bir artış istedi." : ""}` });
   }
 }
+
+const malOdemeIskontosuz = (x: number) => x / (1 - D.lonca.iskonto);
 
 // ---------- Ay sonu işlemi ----------
 
@@ -265,6 +302,15 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   const fs = s.fiyatSeviyesi; // bu ayın fiyat seviyesi; enflasyon ay sonunda işler
 
   // --- Tek seferlik kararlar ---
+  const l: Lonca = s.lonca ?? (s.lonca = yeniLonca());
+  if (kararlar.loncayaKatil && !l.uye) {
+    l.uye = true; l.uyelikAyi = ay;
+    olaylar.push({ id: "lonca-katil", baslik: `${D.lonca.ad}'na katıldın`, tur: "iyi", metin: "Ortak alım iskontosu, faizsiz dayanışma sandığı ve aylık ortak hedeflere artık dahilsin." });
+  } else if (kararlar.loncadanAyril && l.uye && !l.borc) {
+    l.uye = false; l.hedef = null;
+    olaylar.push({ id: "lonca-ayril", baslik: "Loncadan ayrıldın", tur: "bilgi", metin: "Aidat ödemeyeceksin ama ortak alım iskontosunu ve sandığı kaybettin." });
+  }
+
   for (const id of kararlar.isCikar ?? []) {
     const p = s.personel.find((x) => x.id === id);
     if (!p) continue;
@@ -279,9 +325,9 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   }
   for (const tip of kararlar.isAl ?? []) s.personel.push(yeniPersonel(s, tip, ay));
   if (kararlar.krediCek && kararlar.krediCek > 0) {
-    const r = D.faiz.krediAylik, n = 12, P = kararlar.krediCek;
+    const r = krediOrani(s.itibar ?? 50), n = 12, P = kararlar.krediCek;
     const taksit = (P * r) / (1 - (1 + r) ** -n);
-    s.krediler.push({ anapara: P, kalanAnapara: P, taksit, kalanTaksit: n });
+    s.krediler.push({ oran: r, anapara: P, kalanAnapara: P, taksit, kalanTaksit: n });
     s.nakit += P;
     olaylar.push({ id: "kredi", baslik: "Kredi kullandın", tur: "bilgi", metin: `${fmt(P)} kredi, 12 ay vadeli, aylık taksit ${fmt(taksit)} (aylık faiz %${(r * 100).toFixed(1)}).` });
   }
@@ -354,7 +400,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     const satis = adet * (kararlar.fiyatlar[u.id] ?? u.refFiyat);
     ciroKdvDahil += satis;
     ciroNet += satis / (1 + u.kdv);
-    const mal = adet * u.maliyet * fs * s.toptanCarpani * (1 + stok.fire);
+    const mal = adet * u.maliyet * fs * s.toptanCarpani * (1 + stok.fire) * (s.lonca?.uye ? 1 - D.lonca.iskonto : 1);
     malMaliyetiNet += mal;
     malKdv += mal * u.kdv;
   }
@@ -364,6 +410,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   const malOdeme = malMaliyetiNet + malKdv;
   indirilecekKdv += malKdv;
   matrahGider += malMaliyetiNet;
+  if (s.lonca?.uye && (ay - s.lonca.uyelikAyi) % 6 === 0) olaylar.push({ id: "ortak-alim", baslik: "Ahi Ocağı ortak alımı", tur: "iyi", metin: `Lonca toptancıdan birlikte alım yaptı, mal alışında %${Math.round(D.lonca.iskonto * 100)} iskonto aldın (yaklaşık ${fmt(malOdemeIskontosuz(malMaliyetiNet + malKdv) - (malMaliyetiNet + malKdv))}).` });
   gider("mal", T.davranis === "berber" ? "Sarf ve kozmetik (toptancı)" : "Mal alışı (toptancı)", malOdeme, `${T.urunler.map((u) => u.ad.toLocaleLowerCase("tr-TR")).join(", ")}. Fire payı %${Math.round(stok.fire * 100)} ve alış KDV'si dahil.`);
 
   const kira = kiraBrut(s.netKira, K);
@@ -391,8 +438,9 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   indirilecekKdv += sarfNet * K.kdv.genel;
   matrahGider += sarfNet;
 
-  const muhasebeNet = D.giderler.muhasebe * fs;
-  gider("muhasebe", "Mali müşavir", muhasebeNet * (1 + K.kdv.genel), "Defter, beyanname ve bordro hizmeti.");
+  const limited = s.sirketTuru === "limited";
+  const muhasebeNet = (limited ? K.limited.muhasebe : D.giderler.muhasebe) * fs;
+  gider("muhasebe", "Mali müşavir", muhasebeNet * (1 + K.kdv.genel), limited ? "Limited şirket: bilanço esası defter, kurumlar vergisi beyannamesi, bordro." : "İşletme defteri, beyanname ve bordro hizmeti.");
   indirilecekKdv += muhasebeNet * K.kdv.genel;
   matrahGider += muhasebeNet;
 
@@ -409,7 +457,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   let faiz = 0, anaparaOdeme = 0;
   for (const kr of s.krediler) {
     if (kr.kalanTaksit <= 0) continue;
-    const f = kr.kalanAnapara * D.faiz.krediAylik;
+    const f = kr.kalanAnapara * (kr.oran ?? D.faiz.krediAylik);
     faiz += f; anaparaOdeme += kr.taksit - f;
     kr.kalanAnapara -= kr.taksit - f; kr.kalanTaksit--;
   }
@@ -418,6 +466,51 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   const kmhFaiz = s.kmh * D.faiz.kmhAylik;
   if (kmhFaiz > 0) gider("kmh", "Ek hesap (KMH) faizi", kmhFaiz, `Eksi bakiye için banka aylık %${(D.faiz.kmhAylik * 100).toFixed(1)} faiz işletir.`);
   matrahGider += faiz + kmhFaiz;
+
+  // Limited şirkete dönüşüm
+  if (kararlar.limitedeGec && s.sirketTuru !== "limited" && s.sirketTuruGelecek !== "limited") {
+    const t = K.limited.donusumMasrafi * fs;
+    gider("donusum", "Limited şirkete dönüşüm", t, "Noter, ticaret sicil, sermaye yatırma ve kuruluş işlemleri. Gelecek Ocak'tan itibaren geçerli olur.");
+    matrahGider += t;
+    s.sirketTuruGelecek = "limited";
+    olaylar.push({ id: "donusum", baslik: "Limited şirket başvurusu", tur: "bilgi", metin: "Şirketin gelecek Ocak'tan itibaren limited şirket olacak." });
+  }
+
+  // Ahi Ocağı (lonca)
+  // NPC üyeler aidat yatırır, ara sıra sandıktan borç alıp geri öder
+  l.sandik += D.lonca.aidat * fs * D.lonca.npcUye * (0.7 + rng() * 0.3);
+  l.sandik = Math.max(0, l.sandik - D.lonca.aidat * fs * rng() * 3);
+  if (l.uye) {
+    const aidat = D.lonca.aidat * fs;
+    gider("aidat", "Ahi Ocağı aidatı", aidat, "Loncanın dayanışma sandığına aylık katkın. Gider olarak yazılır.");
+    matrahGider += aidat;
+    l.sandik += aidat;
+    if (kararlar.loncaBorcAl && kararlar.loncaBorcAl > 0 && !l.borc) {
+      const P = Math.min(kararlar.loncaBorcAl, loncaBorcLimiti(s));
+      if (P > 0) {
+        l.sandik -= P; s.nakit += P;
+        l.borc = { kalan: P, taksit: P / D.lonca.borcTaksit, kalanTaksit: D.lonca.borcTaksit };
+        olaylar.push({ id: "lonca-borc", baslik: "Dayanışma sandığından borç", tur: "bilgi", metin: `${fmt(P)} faizsiz borç aldın. ${D.lonca.borcTaksit} ay boyunca ${fmt(P / D.lonca.borcTaksit)} geri ödeyeceksin.` });
+      }
+    }
+  }
+  let loncaTaksit = 0;
+  if (l.borc) {
+    loncaTaksit = Math.min(l.borc.taksit, l.borc.kalan);
+    gider("loncaborc", "Sandık borcu taksiti", loncaTaksit, "Dayanışma sandığından aldığın faizsiz borcun taksiti. Gider değildir, anapara geri ödemesidir.");
+    l.borc.kalan -= loncaTaksit; l.borc.kalanTaksit--; l.sandik += loncaTaksit;
+    if (l.borc.kalanTaksit <= 0 || l.borc.kalan < 1) l.borc = null;
+  }
+
+  // Sahibe para çekme (şahısta vergisiz, limitedde %15 kâr payı stopajı)
+  const cek = Math.max(0, Math.min(kararlar.sahibeCek ?? 0, s.nakit + ciroKdvDahil));
+  if (cek > 0) {
+    const stopaj = limited ? cek * K.limited.karPayiStopaji : 0;
+    gider("sahibe", limited ? "Kâr payı (ortağa)" : "Kendine çektiğin para", cek - stopaj, limited ? "Ortak olarak şirketten aldığın net kâr payı. Gider değildir." : "İşletmeden cebine aldığın para. Şahıs şirketinde ayrıca vergilendirilmez, çünkü kâr zaten gelir vergisine tabi.");
+    if (stopaj > 0) gider("karpayi", "Kâr payı stopajı", stopaj, `Dağıtılan kârın %${K.limited.karPayiStopaji * 100}'i vergi dairesine.`);
+    s.sahibeCekilenNet = (s.sahibeCekilenNet ?? 0) + cek - stopaj;
+    s.odenenKarPayiStopaji = (s.odenenKarPayiStopaji ?? 0) + stopaj;
+  }
 
   // KDV beyanı (basitleştirme: ay sonunda ödenir)
   const kdvFark = hesaplananKdv - indirilecekKdv - s.devredenKdv;
@@ -428,12 +521,14 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     : `Bu ay ödenecek KDV yok. ${fmt(s.devredenKdv)} sonraki aya devrediyor.`);
 
   // Gelir vergisi taksiti
-  const taksit = s.vergiTaksitleri.filter((v) => v.ay === ay).reduce((a, v) => a + v.tutar, 0);
+  const buAy = s.vergiTaksitleri.filter((v) => v.ay === ay);
+  const taksit = buAy.reduce((a, v) => a + v.tutar, 0);
   s.vergiTaksitleri = s.vergiTaksitleri.filter((v) => v.ay !== ay);
-  if (taksit > 0) {
-    gider("gelirvergisi", "Gelir vergisi taksiti", taksit, "Geçen yılın kazancı üzerinden yıllık beyanname, Mart ve Temmuz'da iki taksit.");
-    s.odenenGelirVergisi += taksit;
+  for (const v of buAy) {
+    if (v.tur === "kurumlar") gider("kurumlar", "Kurumlar vergisi", v.tutar, `${v.yil} yılı şirket kârının %${K.limited.kurumlarVergisi * 100}'i. Beyan ve ödeme Nisan'da.`);
+    else gider("gelirvergisi", "Gelir vergisi taksiti", v.tutar, "Geçen yılın kazancı üzerinden yıllık beyanname, Mart ve Temmuz'da iki taksit.");
   }
+  s.odenenGelirVergisi += taksit;
 
   matrahGider += s.setupAmortisman;
   const muhasebeKari = ciroNet - matrahGider;
@@ -458,10 +553,13 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     for (const z of s.zararlar) { if (matrah <= 0) break; const m = Math.min(z.tutar, matrah); z.tutar -= m; matrah -= m; }
     s.zararlar = s.zararlar.filter((z) => z.tutar > 0);
     if (matrah < 0) s.zararlar.push({ yil, tutar: -matrah });
-    const vergi = gelirVergisi(matrah, K);
-    if (vergi > 0) {
+    const vergi = s.sirketTuru === "limited" ? Math.max(0, matrah) * K.limited.kurumlarVergisi : gelirVergisi(matrah, K);
+    if (vergi > 0 && s.sirketTuru === "limited") {
+      s.vergiTaksitleri.push({ ay: ay + K.limited.kurumlarOdemeAyi, tutar: vergi, yil, tur: "kurumlar" });
+      olaylar.push({ id: "beyan", baslik: `${yil} yılı kurumlar vergisi hesaplandı`, tur: "uyari", metin: `Şirketin yıllık kârı ${fmt(matrah)}, kurumlar vergisi ${fmt(vergi)}. Nisan'da tek seferde ödenecek.` });
+    } else if (vergi > 0) {
       const [a1, a2] = K.gelirVergisiOdemeAylari;
-      s.vergiTaksitleri.push({ ay: ay + a1, tutar: vergi / 2, yil }, { ay: ay + a2, tutar: vergi / 2, yil });
+      s.vergiTaksitleri.push({ ay: ay + a1, tutar: vergi / 2, yil, tur: "gelir" }, { ay: ay + a2, tutar: vergi / 2, yil, tur: "gelir" });
       olaylar.push({ id: "beyan", baslik: `${yil} yılı gelir vergisi hesaplandı`, tur: "uyari", metin: `Yıllık matrah ${fmt(matrah)}, vergi ${fmt(vergi)}. Mart ve Temmuz'da ikiye bölünüp ödenecek. Nakit ayır!` });
     } else {
       olaylar.push({ id: "beyan", baslik: `${yil} yılı gelir vergisi`, tur: "bilgi", metin: s.yilKari < 0 ? `Yılı ${fmt(-s.yilKari)} zararla kapattın. Zarar 5 yıl boyunca sonraki kârlardan düşülebilir.` : "Bu yıl ödenecek gelir vergisi çıkmadı." });
@@ -508,6 +606,39 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   s.aylikEnflasyon = D.enflasyon.aylikBaz + ekEnf;
   s.fiyatSeviyesi *= 1 + s.aylikEnflasyon;
 
+  // --- İtibar ve lonca hedefi ---
+  const I = D.itibar;
+  let itibar = s.itibar ?? I.baslangic;
+  itibar += s.kmh > 0 ? I.kmh : I.zamanindaOdeme;
+  itibar += olaylar.filter((o) => o.id === "istifa").length * I.istifa;
+  if (s.memnuniyet > 0.7) itibar += I.memnuniyetYuksek; else if (s.memnuniyet < 0.45) itibar += I.memnuniyetDusuk;
+  if (loncaTaksit > 0) itibar += s.kmh > 0 ? I.loncaGecikme : I.loncaOdeme;
+  let hedefSonuc: AyRaporu["hedefSonuc"];
+  if (l.uye && l.hedef) {
+    const h = l.hedef;
+    const basari = h.tur === "memnuniyet" ? s.memnuniyet >= 0.7
+      : h.tur === "pazarlama" ? pazarlama >= 10000 * fs
+      : h.tur === "adilFiyat" ? fe.ortalama >= 0.95 && fe.ortalama <= 1.1
+      : s.personel.every((p) => p.brutMaas >= s.asgariBrut * D.personel[p.tip].maasCarpani * D.personel.piyasaMaasCarpani * 0.98);
+    hedefSonuc = { metin: h.metin, basari };
+    if (basari) {
+      l.rozet++; itibar += I.hedef; s.bilinirlik = clamp(s.bilinirlik + 0.03);
+      olaylar.push({ id: "hedef", baslik: "Lonca hedefi başarıldı", tur: "iyi", metin: `${h.metin} Rozet kazandın, mahallede adın duyuldu.` });
+    }
+  }
+  s.itibar = clamp(itibar, 0, 100);
+  if (l.uye) {
+    l.hedef = HEDEFLER[Math.floor(rng() * HEDEFLER.length)];
+    // Loncadan haber: bekleyen olaylar konuşulur
+    const kim = () => D.lonca.uyeler[Math.floor(rng() * D.lonca.uyeler.length)];
+    const b = s.bekleyenOlaylar[0];
+    const metin = b?.id === "kur" ? "Toptancı fiyat listesini yarın değiştirecekmiş, stok yapan yapsın."
+      : b?.id === "rakip" ? "Karşıdaki dükkânı tutan zincirmiş, haberiniz olsun."
+      : b?.id === "altyapi" ? "Belediyeden duydum, sokağı kazacaklar. Müşteri azalır."
+      : ["Bu ay kiralar yine konuşuluyor, sözleşmesi yenilenecek olan dikkat etsin.", "Sandıkta para var, sıkışan olursa çekinmesin.", "Fiyat kıranla değil, kaliteyle yarışalım.", "Muhasebeciler beyanname dönemini hatırlatıyor."][Math.floor(rng() * 4)];
+    l.mesajlar = [{ kim: kim(), metin, ay }, ...l.mesajlar].slice(0, 8);
+  }
+
   // --- Rapor ---
   const borc = s.krediler.reduce((a, k) => a + k.kalanAnapara, 0);
   const odenecekVergi = s.vergiTaksitleri.reduce((a, v) => a + v.tutar, 0);
@@ -521,6 +652,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     ortalamaFis: musteri > 0 ? ciroKdvDahil / musteri : 0,
     giderler, toplamGider, nakitAkisi, muhasebeKari,
     nakit: s.nakit, krediBorcu: borc, kmh: s.kmh, odenecekVergi,
+    itibar: s.itibar, hedefSonuc,
     kalite: q, memnuniyet: s.memnuniyet, bilinirlik: s.bilinirlik, fiyatEndeksi: fe.ortalama,
     kapasite: Math.round(kapasite), olaylar,
     ozet: "", ipucu: "",
@@ -531,7 +663,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   rapor.ipucu = ipucuBul(s, rapor, kap.karsilama, kararlar);
 
   s.ay = ay;
-  s.kararlar = { ...kararlar, isAl: [], isCikar: [], maasDegistir: {}, krediCek: 0, tadilatYenile: false, ekipmanAl: false };
+  s.kararlar = { ...kararlar, isAl: [], isCikar: [], maasDegistir: {}, krediCek: 0, tadilatYenile: false, ekipmanAl: false, limitedeGec: false, sahibeCek: 0, loncayaKatil: false, loncadanAyril: false, loncaBorcAl: 0 };
   s.raporlar.push(rapor);
   if (ay >= SEZON_AY) s.bitti = true;
   return s;
@@ -559,10 +691,15 @@ export function sezonOzeti(s: OyunDurumu) {
   const toplamNakitAkisi = rs.reduce((a, r) => a + r.nakitAkisi, 0);
   const enDusukNakit = Math.min(...rs.map((r) => r.nakit - r.kmh));
   const borc = s.krediler.reduce((a, k) => a + k.kalanAnapara, 0);
-  const odenecekVergi = s.vergiTaksitleri.reduce((a, v) => a + v.tutar, 0) + Math.max(0, gelirVergisi(s.yilKari, K));
+  const limited = s.sirketTuru === "limited";
+  const odenecekVergi = s.vergiTaksitleri.reduce((a, v) => a + v.tutar, 0) + Math.max(0, limited ? s.yilKari * K.limited.kurumlarVergisi : gelirVergisi(s.yilKari, K));
   const depozito = MAHALLE.dukkanlar.find((d) => d.id === s.dukkanId)!.netKira * D.giderler.depozitoKira;
-  const netVarlik = s.nakit - s.kmh - borc - odenecekVergi + depozito;
-  const kazanc = netVarlik - s.baslangicSermaye;
+  const loncaBorc = s.lonca?.borc?.kalan ?? 0;
+  const netVarlik = s.nakit - s.kmh - borc - loncaBorc - odenecekVergi + depozito;
+  // Limitedde şirkette kalan kâr ortağa geçerken %15 stopaj kesilir
+  const kalanKar = netVarlik - s.baslangicSermaye;
+  const dagitimStopaji = limited && kalanKar > 0 ? kalanKar * K.limited.karPayiStopaji : 0;
+  const kazanc = kalanKar - dagitimStopaji + (s.sahibeCekilenNet ?? 0);
   const aylikKazanc = kazanc / Math.max(1, rs.length);
   // Sahip maaş çekmedi; aylık kazancı aynı dönemin ortalama net asgari ücretiyle kıyasla
   const ortAsgari = (K.asgariUcret.net + s.asgariNet) / 2;
@@ -572,5 +709,6 @@ export function sezonOzeti(s: OyunDurumu) {
   else if (aylikKazanc < ortAsgari) gerceklik = `Bu kararlarla 3 yıl ayakta kalırdın, ama ayda ortalama ${fmt(aylikKazanc)} kazanırdın: asgari ücretin altında.`;
   else if (aylikKazanc < ortAsgari * 3) gerceklik = `Bu kararlarla 3 yıl ayakta kalırdın ve ayda ortalama ${fmt(aylikKazanc)} kazanırdın: asgari ücretin ${(aylikKazanc / ortAsgari).toFixed(1)} katı.`;
   else gerceklik = `Bu kararlarla ayda ortalama ${fmt(aylikKazanc)} kazanırdın. İkinci şubeyi açabilirdin.`;
-  return { ay: rs.length, iflas: s.iflas, toplamNakitAkisi, enDusukNakit, netVarlik, kazanc, aylikKazanc, odenenGelirVergisi: s.odenenGelirVergisi, odenecekVergi, gerceklik };
+  return { ay: rs.length, iflas: s.iflas, toplamNakitAkisi, enDusukNakit, netVarlik, kazanc, aylikKazanc, odenenGelirVergisi: s.odenenGelirVergisi, odenecekVergi, gerceklik,
+    sahibeCekilen: s.sahibeCekilenNet ?? 0, dagitimStopaji, karPayiStopaji: s.odenenKarPayiStopaji ?? 0, itibar: s.itibar ?? 50, rozet: s.lonca?.rozet ?? 0, sirketTuru: s.sirketTuru ?? "sahis" };
 }
