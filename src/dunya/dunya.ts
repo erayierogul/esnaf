@@ -30,7 +30,14 @@ const BINA_G = 7.4;
 export interface DunyaOlaylari {
   dukkanTik: (yer: Yer) => void;
   iceriGirdi: (ic: boolean) => void;
+  /** Oyuncu bir yere yürümeye başladı (online: diğer oyunculara gönderilir). */
+  hareket?: (x: number, z: number, ic: boolean) => void;
 }
+
+/** Sokaktaki başka bir oyuncunun dükkânı. */
+export interface DigerDukkan { yerId: string; ad: string; gorunum?: DukkanGorunum }
+/** Sokakta gezen başka bir oyuncu. */
+export interface UzakOyuncu { id: string; ad: string; gorunum: Gorunum; x: number; z: number; ic: boolean }
 
 export interface DukkanGorunum { tabela: string; tente: string; cephe: string; susleme: "sade" | "cicek" | "isik" }
 export const TABELA_RENK = ["#2f6f8f", "#1f6b5c", "#8c2f39", "#5b3f8c", "#c9822b", "#2e3a48"];
@@ -106,6 +113,8 @@ export class Dunya {
   private ro: ResizeObserver;
   private disariHedefi?: string;
   private sonVurgu: string | null = null;
+  private digerleri = new Map<string, DigerDukkan>();
+  private uzaklar = new Map<string, { k: Karakter; el: HTMLElement; g: string }>();
 
   constructor(private kap: HTMLElement, private etiketKatmani: HTMLElement, private olay: DunyaOlaylari, gorunum: Gorunum) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -386,13 +395,29 @@ export class Dunya {
   dukkanAyarla(b: DukkanBilgisi | null) {
     const eski = this.bilgi;
     this.bilgi = b;
+    this.tabelalariGuncelle();
+    const yeniDuzen = b && (!eski || eski.sandalye !== b.sandalye || eski.isTuru !== b.isTuru);
+    if (yeniDuzen) this.mobilyaKur(b!.isTuru, b!.sandalye);
+    if (b) this.menuCiz(b.menu, b.ad);
+    if (b && (yeniDuzen || eski!.personel !== b.personel)) this.calisanKur(b.personel);
+  }
+
+  /** Online: sokaktaki diğer oyuncuların dükkânları. Boş yerler eski hâline (NPC ya da KİRALIK) döner. */
+  digerDukkanlar(liste: DigerDukkan[]) {
+    this.digerleri = new Map(liste.map((d) => [d.yerId, d]));
+    this.tabelalariGuncelle();
+  }
+
+  private tabelalariGuncelle() {
+    const b = this.bilgi;
     for (const y of YERLER) {
-      if (y.tip !== "kiralik") continue;
       const tab = this.tabelalar.get(y.id)!;
       const benim = b?.yerId === y.id;
-      const rakip = y.id === "r-yeni" && b?.yeniRakip;
-      const yazi = benim ? b!.ad : rakip ? b!.yeniRakipAd ?? "Yeni rakip" : "KİRALIK";
-      const renk = benim ? b!.gorunum?.tabela ?? "#2f6f8f" : rakip ? "#5b3f8c" : "#c0392b";
+      const diger = !benim ? this.digerleri.get(y.id) : undefined;
+      const rakip = !diger && y.id === "r-yeni" && b?.yeniRakip;
+      const bos = y.tip === "kiralik" && !benim && !diger && !rakip;
+      const yazi = benim ? b!.ad : diger ? diger.ad : rakip ? b!.yeniRakipAd ?? "Yeni rakip" : bos ? "KİRALIK" : y.ad;
+      const renk = benim ? b!.gorunum?.tabela ?? "#2f6f8f" : diger ? diger.gorunum?.tabela ?? "#2f6f8f" : rakip ? "#5b3f8c" : bos ? "#c0392b" : y.renk;
       if (tab.userData.yazi !== yazi + renk) {
         (tab.material as THREE.MeshBasicMaterial).map?.dispose();
         (tab.material as THREE.MeshBasicMaterial).map = yaziDokusu(yazi, renk);
@@ -401,7 +426,7 @@ export class Dunya {
       }
       // Dükkân görünümü: tente, cephe ve süsleme
       const p = this.parcalar.get(y.id)!;
-      const gr = benim ? b!.gorunum : undefined;
+      const gr = benim ? b!.gorunum : diger?.gorunum;
       (p.tente.material as THREE.MeshLambertMaterial).color.set(gr?.tente ?? (p.tente.userData.varsayilan as string));
       (p.bina.material as THREE.MeshLambertMaterial).color.set(gr?.cephe ?? (p.bina.userData.varsayilan as string));
       const sus = gr?.susleme ?? "sade";
@@ -429,11 +454,44 @@ export class Dunya {
         }
       }
     }
-    const yeniDuzen = b && (!eski || eski.sandalye !== b.sandalye || eski.isTuru !== b.isTuru);
-    if (yeniDuzen) this.mobilyaKur(b!.isTuru, b!.sandalye);
-    if (b) this.menuCiz(b.menu, b.ad);
-    if (b && (yeniDuzen || eski!.personel !== b.personel)) this.calisanKur(b.personel);
   }
+
+  /** Online: başka bir oyuncuyu ekler ya da yeni hedefine yürütür. */
+  uzakGuncelle(o: UzakOyuncu) {
+    let u = this.uzaklar.get(o.id);
+    const gAnahtar = JSON.stringify(o.gorunum);
+    if (u && u.g !== gAnahtar) { this.uzakSil(o.id); u = undefined; }
+    if (!u) {
+      const k = new Karakter(o.gorunum);
+      k.hiz = 5;
+      k.grup.position.set(o.x, 0, o.z);
+      this.scene.add(k.grup);
+      const el = document.createElement("div");
+      el.className = "etiket isim uzak";
+      el.textContent = o.ad;
+      this.etiketKatmani.appendChild(el);
+      this.etiketler.push({ el, obj: k.grup });
+      u = { k, el, g: gAnahtar };
+      this.uzaklar.set(o.id, u);
+    } else if (o.ad !== u.el.textContent) u.el.textContent = o.ad;
+    u.k.grup.visible = !o.ic;
+    if (o.ic) return;
+    const p = u.k.grup.position;
+    if (Math.hypot(p.x - o.x, p.z - o.z) > 40) p.set(o.x, 0, o.z);
+    else u.k.git([new THREE.Vector3(o.x, 0, o.z)]);
+  }
+
+  uzakSil(id: string) {
+    const u = this.uzaklar.get(id);
+    if (!u) return;
+    this.scene.remove(u.k.grup);
+    u.el.remove();
+    this.etiketler = this.etiketler.filter((e) => e.el !== u.el);
+    this.uzaklar.delete(id);
+  }
+
+  /** Oyuncunun şu anki yeri (online katılımda diğerlerine bildirilir). */
+  oyuncuKonumu() { const p = this.oyuncu.grup.position; return { x: p.x, z: p.z, ic: this.iceride }; }
 
   private calisanKur(n: number) {
     for (const c of this.calisanlar) this.scene.remove(c.grup);
@@ -555,6 +613,7 @@ export class Dunya {
       }
     }
     yol.push(p.clone().setY(0));
+    if (!this.iceride) this.olay.hareket?.(p.x, p.z, false);
     this.oyuncu.git(yol, () => { this.hedefIsaret.visible = false; sonra?.(); });
     this.hedefIsaret.position.set(p.x, 0.22, p.z);
     this.hedefIsaret.visible = true;
@@ -636,6 +695,7 @@ export class Dunya {
       if (k.grup.visible) k.guncelle(dt);
     }
 
+    for (const u of this.uzaklar.values()) if (u.k.grup.visible) u.k.guncelle(dt);
     // dükkân içi
     for (const c of this.calisanlar) c.guncelle(dt);
     if (this.bilgi) this.musteriDongusu(dt);
@@ -728,7 +788,7 @@ export class Dunya {
       if (e.obj) {
         e.obj.getWorldPosition(v);
         v.y += e.el.classList.contains("isim") ? 2 : 0.6;
-        const gorunur = e.el.classList.contains("cikis") ? this.iceride : !this.iceride || e.obj === this.oyuncu.grup;
+        const gorunur = (e.el.classList.contains("cikis") ? this.iceride : !this.iceride || e.obj === this.oyuncu.grup) && e.obj.visible;
         e.el.style.display = gorunur ? "" : "none";
       } else if (e.pos) {
         e.yas! += dt;

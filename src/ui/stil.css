@@ -131,3 +131,7 @@ html, body, #root { height: 100%; overflow: hidden; }
 .secenekler.iki { grid-template-columns: 1fr 1fr; }
 .sayfa-ust { gap: 8px; } .sayfa-ust b { flex: 1; }
 .alt-menu button { font-size: 14px; }
+.alt-menu .ay-kapat.online { font-size: 13px; line-height: 1.2; }
+.alt-menu .ay-kapat.online small { display: block; font-weight: 500; opacity: .85; font-size: 11px; }
+.etiket.isim.uzak { background: rgba(47,111,143,.88); color: #fff; }
+.sec.satir:disabled { opacity: .5; }
