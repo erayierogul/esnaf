@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AY_ADLARI, D, K, KAFE, MAHALLE, SEZON_AY, ayiKapat, kapasiteHesapla, kurulumMaliyeti, sezonOzeti, takvim,
   urunFiyatEndeksleri, yeniOyun,
@@ -6,133 +6,13 @@ import {
 import { isverenMaliyeti } from "../engine/vergi";
 import type { AyRaporu, Kararlar, Mod, OyunDurumu, PaketId, PersonelTipi } from "../engine/types";
 
-const ANAHTAR = "esnaf-sim-faz0";
 export const tl = (n: number) => `${Math.round(n).toLocaleString("tr-TR")} TL`;
-const yuzde = (n: number) => `%${Math.round(n * 100)}`;
-const ayAdi = (ay: number) => { const t = takvim(ay); return `${AY_ADLARI[t.takvimAyi - 1]} ${t.yil}`; };
-
-declare global { interface Window { claude?: { hot?: { data?: { oyun?: OyunDurumu }; snapshot: (f: () => unknown) => void } } } }
-
-function yukle(): OyunDurumu | null {
-  const hot = window.claude?.hot?.data?.oyun;
-  if (hot) return hot;
-  try { const s = localStorage.getItem(ANAHTAR); return s ? JSON.parse(s) : null; } catch { return null; }
-}
-
-export function App() {
-  const [oyun, setOyun] = useState<OyunDurumu | null>(yukle);
-  useEffect(() => {
-    window.claude?.hot?.snapshot(() => ({ oyun }));
-    try { oyun ? localStorage.setItem(ANAHTAR, JSON.stringify(oyun)) : localStorage.removeItem(ANAHTAR); } catch { /* depolama yok */ }
-  }, [oyun]);
-  return (
-    <div className="kap">
-      <header className="ust">
-        <div>
-          <b>Esnaf Simülasyonu</b> <span className="rozet">Faz 0 · prototip</span>
-        </div>
-        {oyun && <button className="bag" onClick={() => confirmYeni() && setOyun(null)}>Yeni oyun</button>}
-      </header>
-      {oyun ? <Oyun s={oyun} set={setOyun} /> : <Kurulum basla={setOyun} />}
-      <footer className="yasal">
-        Bu bir eğitim simülasyonudur; mali müşavirlik, hukuk veya yatırım tavsiyesi değildir. Maliyetler 2026 Türkiye
-        değerlerine yakındır, müşteri talebi ise bir modeldir ve gerçek bir işin tutup tutmayacağını tahmin etmez.
-      </footer>
-    </div>
-  );
-}
-// Sayfa iframe içinde olabileceği için tarayıcı onay penceresi kullanılmaz; ikinci tıkta sıfırlanır.
-let sonTik = 0;
-function confirmYeni() { const t = Date.now(); const ok = t - sonTik < 2500; sonTik = t; if (!ok) alertKisa("Yeni oyun için tekrar tıkla"); return ok; }
-function alertKisa(m: string) {
-  const el = document.createElement("div"); el.className = "toast"; el.textContent = m; document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2200);
-}
+export const yuzde = (n: number) => `%${Math.round(n * 100)}`;
+export const ayAdi = (ay: number) => { const t = takvim(ay); return `${AY_ADLARI[t.takvimAyi - 1]} ${t.yil}`; };
 
 // ---------------- Kurulum ----------------
 
-function Kurulum({ basla }: { basla: (s: OyunDurumu) => void }) {
-  const [mod, setMod] = useState<Mod>("normal");
-  const [dukkan, setDukkan] = useState("kose");
-  const [paket, setPaket] = useState<PaketId>("standart");
-  const [cirak, setCirak] = useState(1);
-  const [deneyimli, setDeneyimli] = useState(0);
-  const kur = kurulumMaliyeti(dukkan, paket);
-  const sermaye = MAHALLE.modlar[mod].sermaye;
-  const kalan = sermaye - kur.toplam;
-  const dk = MAHALLE.dukkanlar.find((d) => d.id === dukkan)!;
-  const personelAylik = cirak * isverenMaliyeti(K.asgariUcret.brut * D.personel.cirak.maasCarpani, K) + deneyimli * isverenMaliyeti(K.asgariUcret.brut * D.personel.deneyimli.maasCarpani, K);
-  const kabaSabit = dk.netKira / (1 - K.kiraStopaji) + personelAylik + K.asgariUcret.brut * K.bagkur.oran + 30000;
-  return (
-    <main>
-      <section className="kart">
-        <h1>Bahçelievler'de bir kafe aç</h1>
-        <p className="soluk">Ocak 2026. Elinde birikimin var, 36 ay (3 yıl) boyunca kafeni işleteceksin. Her ay kararlarını ver,
-          “Ayı kapat” de, ay sonu raporunu oku. Kira, maaş, SGK, Bağ-Kur, KDV ve gelir vergisi 2026 kurallarıyla kesilir.</p>
-      </section>
-
-      <section className="kart">
-        <h2>1. Birikimin (zorluk)</h2>
-        <div className="secenekler">
-          {(Object.keys(MAHALLE.modlar) as Mod[]).map((m) => (
-            <button key={m} className={m === mod ? "sec aktif" : "sec"} onClick={() => setMod(m)}>
-              <b>{MAHALLE.modlar[m].ad}</b><span>{tl(MAHALLE.modlar[m].sermaye)}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="kart">
-        <h2>2. Dükkân</h2>
-        <div className="liste">
-          {MAHALLE.dukkanlar.map((d) => (
-            <button key={d.id} className={d.id === dukkan ? "sec satir aktif" : "sec satir"} onClick={() => setDukkan(d.id)}>
-              <b>{d.ad}</b>
-              <span>Net kira {tl(d.netKira)} · stopajla {tl(d.netKira / (1 - K.kiraStopaji))} · yaya {"●".repeat(Math.round(d.konum * 4) + 1)}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="kart">
-        <h2>3. Tadilat ve demirbaş</h2>
-        <div className="secenekler">
-          {(Object.keys(KAFE.paketler) as PaketId[]).map((p) => (
-            <button key={p} className={p === paket ? "sec aktif" : "sec"} onClick={() => setPaket(p)}>
-              <b>{KAFE.paketler[p].ad}</b><span>{tl(KAFE.paketler[p].maliyet)}</span>
-              <small>{KAFE.paketler[p].sandalye} sandalye · dekor {yuzde(KAFE.paketler[p].dekor)}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="kart">
-        <h2>4. Personel</h2>
-        <p className="soluk">Sen de tezgâhtasın (ayda ~195 saat). Kafe günde 12 saat açıksa ayda 360 saat eder, yani en az bir yardımcı gerekir.</p>
-        <Sayac ad={`Çırak barista (asgari ücret, işverene ${tl(isverenMaliyeti(K.asgariUcret.brut, K))}/ay)`} deger={cirak} set={setCirak} />
-        <Sayac ad={`Deneyimli barista (asgari × 1,3, işverene ${tl(isverenMaliyeti(K.asgariUcret.brut * 1.3, K))}/ay)`} deger={deneyimli} set={setDeneyimli} />
-      </section>
-
-      <section className="kart">
-        <h2>Açılış hesabı</h2>
-        <Tablo satirlar={[
-          ["Birikimin", tl(sermaye)],
-          [`Depozito (${D.giderler.depozitoKira} kira)`, "−" + tl(kur.depozito)],
-          ["Ruhsat ve harçlar", "−" + tl(kur.ruhsat)],
-          ["Tadilat ve demirbaş (KDV dahil)", "−" + tl(kur.tadilat)],
-        ]} toplam={["Kepenk açarken kasanda", tl(kalan)]} negatif={kalan < 0} />
-        <p className="soluk">Kabaca aylık sabit giderin (kira, personel, Bağ-Kur, faturalar): <b>{tl(kabaSabit)}</b>. Kasandaki para bunun {kalan > 0 ? (kalan / kabaSabit).toFixed(1) : 0} katı.
-          İlk aylarda müşteri az olur; tampon bırak. Gerekirse oyunda kredi çekebilirsin.</p>
-        <button className="ana" disabled={kalan < 0}
-          onClick={() => basla(yeniOyun({ mod, dukkanId: dukkan, paket, personel: [...Array(cirak).fill("cirak"), ...Array(deneyimli).fill("deneyimli")] as PersonelTipi[] }))}>
-          {kalan < 0 ? "Birikimin yetmiyor" : "Kepenk aç"}
-        </button>
-      </section>
-    </main>
-  );
-}
-
-function Sayac({ ad, deger, set }: { ad: string; deger: number; set: (n: number) => void }) {
+export function Sayac({ ad, deger, set }: { ad: string; deger: number; set: (n: number) => void }) {
   return (
     <div className="sayac">
       <span>{ad}</span>
@@ -141,7 +21,7 @@ function Sayac({ ad, deger, set }: { ad: string; deger: number; set: (n: number)
   );
 }
 
-function Tablo({ satirlar, toplam, negatif }: { satirlar: [string, string][]; toplam?: [string, string]; negatif?: boolean }) {
+export function Tablo({ satirlar, toplam, negatif }: { satirlar: [string, string][]; toplam?: [string, string]; negatif?: boolean }) {
   return (
     <table className="tablo"><tbody>
       {satirlar.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}
@@ -152,52 +32,7 @@ function Tablo({ satirlar, toplam, negatif }: { satirlar: [string, string][]; to
 
 // ---------------- Oyun ----------------
 
-type Sekme = "dukkan" | "rapor" | "gecmis";
-
-function Oyun({ s, set }: { s: OyunDurumu; set: (s: OyunDurumu) => void }) {
-  const [sekme, setSekme] = useState<Sekme>(s.raporlar.length ? "rapor" : "dukkan");
-  const [k, setK] = useState<Kararlar>(() => ({ ...s.kararlar, isAl: [], isCikar: [], maasDegistir: {} }));
-  const [secAy, setSecAy] = useState<number | null>(null);
-  const kapat = () => {
-    const yeni = ayiKapat(s, k);
-    set(yeni);
-    setK({ ...yeni.kararlar });
-    setSecAy(null);
-    setSekme("rapor");
-    window.scrollTo(0, 0);
-  };
-  const rapor = secAy ? s.raporlar[secAy - 1] : s.raporlar.at(-1);
-  return (
-    <>
-      <Durum s={s} />
-      {s.bitti && <SezonSonu s={s} />}
-      <main>
-        {sekme === "dukkan" && !s.bitti && <Kararlar s={s} k={k} setK={setK} kapat={kapat} />}
-        {sekme === "dukkan" && s.bitti && <section className="kart"><p>Sezon bitti. Yeni bir oyun başlatabilirsin.</p></section>}
-        {sekme === "rapor" && (rapor ? <Rapor r={rapor} s={s} /> : <section className="kart"><p>Henüz rapor yok. Kararlarını verip ilk ayı kapat.</p></section>)}
-        {sekme === "gecmis" && <Gecmis s={s} sec={(a) => { setSecAy(a); setSekme("rapor"); }} />}
-      </main>
-      <nav className="alt">
-        <button className={sekme === "dukkan" ? "aktif" : ""} onClick={() => setSekme("dukkan")}>Kararlar</button>
-        <button className={sekme === "rapor" ? "aktif" : ""} onClick={() => { setSecAy(null); setSekme("rapor"); }}>Ay raporu</button>
-        <button className={sekme === "gecmis" ? "aktif" : ""} onClick={() => setSekme("gecmis")}>Geçmiş</button>
-      </nav>
-    </>
-  );
-}
-
-function Durum({ s }: { s: OyunDurumu }) {
-  const dk = MAHALLE.dukkanlar.find((d) => d.id === s.dukkanId)!;
-  const borc = s.krediler.reduce((a, kr) => a + kr.kalanAnapara, 0);
-  return (
-    <div className="durum">
-      <div><small>Tarih</small><b>{s.ay < SEZON_AY ? ayAdi(s.ay + 1) : "Sezon bitti"}</b><small>{s.ay}/{SEZON_AY} ay</small></div>
-      <div><small>Nakit</small><b className={s.kmh > 0 ? "kirmizi" : ""}>{s.kmh > 0 ? "−" + tl(s.kmh) : tl(s.nakit)}</b><small>{s.kmh > 0 ? "ek hesap" : borc > 0 ? `kredi borcu ${tl(borc)}` : dk.ad.split(",")[0]}</small></div>
-    </div>
-  );
-}
-
-function Kararlar({ s, k, setK, kapat }: { s: OyunDurumu; k: Kararlar; setK: (k: Kararlar) => void; kapat: () => void }) {
+export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k: Kararlar) => void }) {
   const fs = s.fiyatSeviyesi;
   const fe = urunFiyatEndeksleri(k.fiyatlar, fs);
   const kap = useMemo(() => {
@@ -294,14 +129,13 @@ function Kararlar({ s, k, setK, kapat }: { s: OyunDurumu; k: Kararlar; setK: (k:
           {KAFE.ekipman.ad} al ({tl(KAFE.ekipman.maliyet * fs)}) · kalite +{yuzde(KAFE.ekipman.kaliteArtisi)}</label>}
       </section>
 
-      <button className="ana yapiskan" onClick={kapat}>{ayAdi(s.ay + 1)} ayını kapat →</button>
     </>
   );
 }
 
 // ---------------- Rapor ----------------
 
-function Rapor({ r, s }: { r: AyRaporu; s: OyunDurumu }) {
+export function Rapor({ r, s }: { r: AyRaporu; s: OyunDurumu }) {
   const [acik, setAcik] = useState<string | null>(null);
   const maks = Math.max(r.ciroKdvDahil, ...r.giderler.map((g) => g.tutar), 1);
   const giderler = [...r.giderler].sort((a, b) => b.tutar - a.tutar);
@@ -370,13 +204,13 @@ function Rapor({ r, s }: { r: AyRaporu; s: OyunDurumu }) {
   );
 }
 
-function Metrik({ ad, deger, alt }: { ad: string; deger: string; alt?: string }) {
+export function Metrik({ ad, deger, alt }: { ad: string; deger: string; alt?: string }) {
   return <div className="metrik"><small>{ad}</small><b>{deger}</b>{alt && <small className="soluk">{alt}</small>}</div>;
 }
 
 // ---------------- Geçmiş ----------------
 
-function Gecmis({ s, sec }: { s: OyunDurumu; sec: (ay: number) => void }) {
+export function Gecmis({ s, sec }: { s: OyunDurumu; sec: (ay: number) => void }) {
   const rs = s.raporlar;
   const [hover, setHover] = useState<number | null>(null);
   if (!rs.length) return <section className="kart"><p>Henüz geçmiş yok.</p></section>;
@@ -425,7 +259,7 @@ function Gecmis({ s, sec }: { s: OyunDurumu; sec: (ay: number) => void }) {
   );
 }
 
-function SezonSonu({ s }: { s: OyunDurumu }) {
+export function SezonSonu({ s }: { s: OyunDurumu }) {
   const o = sezonOzeti(s);
   return (
     <section className="kart sonuc">
