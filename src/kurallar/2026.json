@@ -1,0 +1,35 @@
+{
+  "yil": 2026,
+  "aciklama": "2026 Türkiye değerleri. Oranlar koda gömülmez; yılbaşında yeni yıl dosyası eklenir.",
+  "gelirVergisiDilimleri": [
+    { "ust": 190000, "oran": 0.15 },
+    { "ust": 400000, "oran": 0.20 },
+    { "ust": 1000000, "oran": 0.27 },
+    { "ust": 5300000, "oran": 0.35 },
+    { "ust": null, "oran": 0.40 }
+  ],
+  "gelirVergisiOdemeAylari": [3, 7],
+  "zararMahsupYili": 5,
+  "asgariUcret": { "brut": 33030.0, "net": 28075.5 },
+  "sgk": {
+    "isverenOrani": 0.2275,
+    "hazineTesvikPuani": 0.05,
+    "not": "İşveren payı %20,75 + işsizlik %2. 5 puanlık hazine teşviki varsayılan olarak uygulanır."
+  },
+  "bagkur": { "oran": 0.3575, "tabanCarpani": 1.0, "not": "En düşük kazanç (brüt asgari ücret) üzerinden %35,75 = 11.808,23 TL" },
+  "kdv": { "yiyecekIcecekSatis": 0.10, "gidaAlis": 0.10, "genel": 0.20 },
+  "kiraStopaji": 0.20,
+  "kidem": { "yilBasinaBrutMaas": 1, "tavan": 64948.77 },
+  "ihbarHaftasi": [
+    { "ayKadar": 6, "hafta": 2 },
+    { "ayKadar": 18, "hafta": 4 },
+    { "ayKadar": 36, "hafta": 6 },
+    { "ayKadar": null, "hafta": 8 }
+  ],
+  "amortismanYili": 5,
+  "kaynaklar": [
+    "Gelir vergisi tarifesi: 332 seri no.lu GVK Genel Tebliği",
+    "Asgari ücret 2026: ÇSGB",
+    "Bağ-Kur 2026: brüt asgari ücret × %35,75"
+  ]
+}
