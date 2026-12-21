@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AY_ADLARI, D, K, KAFE, MAHALLE, SEZON_AY, ayiKapat, kapasiteHesapla, kurulumMaliyeti, sezonOzeti, takvim,
+  AY_ADLARI, D, K, fiyatYuvarla, tur, MAHALLE, SEZON_AY, ayiKapat, kapasiteHesapla, kurulumMaliyeti, sezonOzeti, takvim,
   urunFiyatEndeksleri, yeniOyun,
 } from "../engine/oyun";
 import { isverenMaliyeti } from "../engine/vergi";
@@ -34,7 +34,8 @@ export function Tablo({ satirlar, toplam, negatif }: { satirlar: [string, string
 
 export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k: Kararlar) => void }) {
   const fs = s.fiyatSeviyesi;
-  const fe = urunFiyatEndeksleri(k.fiyatlar, fs);
+  const T = tur(s);
+  const fe = urunFiyatEndeksleri(k.fiyatlar, fs, T);
   const kap = useMemo(() => {
     const tmp = { ...s, personel: [...s.personel.filter((p) => !(k.isCikar ?? []).includes(p.id)), ...(k.isAl ?? []).map((t, i) => ({ id: -i - 1, ad: "", tip: t, brutMaas: 0, beceri: 0, baslangicAyi: 0 }))] };
     return kapasiteHesapla(tmp, k.acikSaat);
@@ -43,15 +44,15 @@ export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k:
   const up = (p: Partial<Kararlar>) => setK({ ...k, ...p });
   const enfGuncelle = () => {
     const f: Record<string, number> = {};
-    for (const u of KAFE.urunler) f[u.id] = Math.round(((k.fiyatlar[u.id] ?? u.refFiyat) * (1 + s.aylikEnflasyon)) / 5) * 5;
+    for (const u of T.urunler) f[u.id] = fiyatYuvarla((k.fiyatlar[u.id] ?? u.refFiyat) * (1 + s.aylikEnflasyon));
     up({ fiyatlar: f });
   };
   return (
     <>
       <section className="kart">
         <h2>Fiyatlar <small className="soluk">(KDV dahil)</small></h2>
-        <p className="soluk">Aylık enflasyon {yuzde(s.aylikEnflasyon)}. Mahallede ortalama fiyatlar her ay yükselir; senin fiyatın sabit kalırsa marjın erir.</p>
-        {KAFE.urunler.map((u) => {
+        <p className="soluk">Aylık enflasyon {yuzde(s.aylikEnflasyon)}. Mahalledeki fiyatlar her ay yükselir; senin fiyatın sabit kalırsa marjın erir.</p>
+        {T.urunler.map((u) => {
           const ref = u.refFiyat * fs;
           const e = fe.urun[u.id];
           return (
@@ -75,7 +76,7 @@ export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k:
               <button key={x} className={k.stok === x ? "aktif" : ""} onClick={() => up({ stok: x })}>{x}</button>
             ))}
           </div>
-          <small className="soluk">Fire {yuzde(D.stok[k.stok].fire)} · ürün bitince kaçan müşteri {yuzde(D.stok[k.stok].kayipTalep)}</small>
+          <small className="soluk">Fire {yuzde(T.stok[k.stok].fire)} · ürün bitince kaçan müşteri {yuzde(T.stok[k.stok].kayipTalep)}</small>
         </div>
         <div className="alan">
           <label>Günlük açık saat: <b>{k.acikSaat} saat</b></label>
@@ -109,10 +110,10 @@ export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k:
             </div>
           );
         })}
-        {(k.isAl ?? []).length > 0 && <p>Bu ay işe alınacak: {(k.isAl ?? []).map((t) => D.personel[t].ad).join(", ")} <button className="bag" onClick={() => up({ isAl: [] })}>temizle</button></p>}
+        {(k.isAl ?? []).length > 0 && <p>Bu ay işe alınacak: {(k.isAl ?? []).map((t) => T.personel[t]).join(", ")} <button className="bag" onClick={() => up({ isAl: [] })}>temizle</button></p>}
         <div className="satirbtn">
-          <button className="ikincil" onClick={() => up({ isAl: [...(k.isAl ?? []), "cirak"] })}>+ Çırak al ({tl(s.asgariBrut)} brüt)</button>
-          <button className="ikincil" onClick={() => up({ isAl: [...(k.isAl ?? []), "deneyimli"] })}>+ Deneyimli al ({tl(s.asgariBrut * 1.3)} brüt)</button>
+          <button className="ikincil" onClick={() => up({ isAl: [...(k.isAl ?? []), "cirak"] })}>+ {T.personel.cirak} ({tl(s.asgariBrut)} brüt)</button>
+          <button className="ikincil" onClick={() => up({ isAl: [...(k.isAl ?? []), "deneyimli"] })}>+ {T.personel.deneyimli} ({tl(s.asgariBrut * 1.3)} brüt)</button>
         </div>
         <small className="soluk">Piyasa maaşının altında ödenen çalışan istifaya meyillidir. Çıkarırken kıdem ve ihbar tazminatı ödenir.</small>
       </section>
@@ -124,9 +125,9 @@ export function Kararlar({ s, k, setK }: { s: OyunDurumu; k: Kararlar; setK: (k:
           <input type="number" inputMode="numeric" min={0} step={10000} value={k.krediCek ?? 0} onChange={(e) => up({ krediCek: Number(e.target.value) })} />
         </div>
         {s.dekor < s.dekorTaban - 0.02 && <label className="kutu"><input type="checkbox" checked={!!k.tadilatYenile} onChange={(e) => up({ tadilatYenile: e.target.checked })} />
-          Tadilat yenile ({tl(KAFE.paketler[s.paket].maliyet * KAFE.yenilemeOrani * fs)}) · dekor şu an {yuzde(s.dekor)}, yeni hali {yuzde(s.dekorTaban)}</label>}
+          Tadilat yenile ({tl(T.paketler[s.paket].maliyet * T.yenilemeOrani * fs)}) · dekor şu an {yuzde(s.dekor)}, yeni hali {yuzde(s.dekorTaban)}</label>}
         {!s.ekipman && <label className="kutu"><input type="checkbox" checked={!!k.ekipmanAl} onChange={(e) => up({ ekipmanAl: e.target.checked })} />
-          {KAFE.ekipman.ad} al ({tl(KAFE.ekipman.maliyet * fs)}) · kalite +{yuzde(KAFE.ekipman.kaliteArtisi)}</label>}
+          {T.ekipman.ad} al ({tl(T.ekipman.maliyet * fs)}) · kalite +{yuzde(T.ekipman.kaliteArtisi)}</label>}
       </section>
 
     </>
@@ -185,7 +186,7 @@ export function Rapor({ r, s }: { r: AyRaporu; s: OyunDurumu }) {
         <div className="izgara">
           <Metrik ad="Müşteri" deger={r.musteri.toLocaleString("tr-TR")} alt={`kapasite ${r.kapasite.toLocaleString("tr-TR")}`} />
           <Metrik ad="Ortalama fiş" deger={tl(r.ortalamaFis)} />
-          <Metrik ad="Pazar payı" deger={yuzde(r.pazarPayi)} alt={`mahalledeki ${r.potansiyelMusteri.toLocaleString("tr-TR")} kafe ziyaretinden`} />
+          <Metrik ad="Pazar payı" deger={yuzde(r.pazarPayi)} alt={`mahalledeki ${r.potansiyelMusteri.toLocaleString("tr-TR")} ziyaretten`} />
           <Metrik ad="Kapıdan dönen" deger={(r.kayipMusteriKapasite + r.kayipMusteriStok).toLocaleString("tr-TR")} alt={`kapasite ${r.kayipMusteriKapasite} · stok ${r.kayipMusteriStok}`} />
           <Metrik ad="Kalite" deger={yuzde(r.kalite)} />
           <Metrik ad="Memnuniyet" deger={yuzde(r.memnuniyet)} />

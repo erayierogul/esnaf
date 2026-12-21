@@ -1,16 +1,24 @@
 import kurallar2026 from "../kurallar/2026.json";
 import dengeJson from "../ayarlar/denge.json";
-import kafeJson from "../ayarlar/kafe.json";
+import kafeJson from "../ayarlar/isler/kafe.json";
+import firinJson from "../ayarlar/isler/firin.json";
+import berberJson from "../ayarlar/isler/berber.json";
+import bakkalJson from "../ayarlar/isler/bakkal.json";
+import bufeJson from "../ayarlar/isler/bufe.json";
 import mahalleJson from "../ayarlar/mahalle.json";
 import { monthRng } from "./rng";
 import { bagkurPrimi, cikisTazminati, gelirVergisi, isverenMaliyeti, kiraBrut } from "./vergi";
 import type {
-  AyRaporu, GiderSatiri, Kararlar, Kredi, Mod, Olay, OyunDurumu, PaketId, Personel, PersonelTipi, Rakip,
+  AyRaporu, GiderSatiri, IsTuru, IsTuruId, Kararlar, Mod, Olay, OyunDurumu, PaketId, Personel, PersonelTipi, Rakip, RakipAyar,
 } from "./types";
 
 export const K = kurallar2026;
 export const D = dengeJson;
-export const KAFE = kafeJson;
+export const ISLER: Record<IsTuruId, IsTuru> = {
+  kafe: kafeJson as IsTuru, firin: firinJson as IsTuru, berber: berberJson as IsTuru, bakkal: bakkalJson as IsTuru, bufe: bufeJson as IsTuru,
+};
+/** Eski kayıtlarda iş türü yoktur: kafe sayılır. */
+export const tur = (s: { isTuru?: IsTuruId }) => ISLER[s.isTuru ?? "kafe"];
 export const MAHALLE = mahalleJson;
 
 export const SEZON_AY = 36;
@@ -22,19 +30,22 @@ export interface KurulumSecimi {
   dukkanId: string;
   paket: PaketId;
   personel: PersonelTipi[];
+  isTuru?: IsTuruId;
   tohum?: number;
 }
 
-export function varsayilanFiyatlar(fiyatSeviyesi = 1): Record<string, number> {
+export const fiyatYuvarla = (x: number) => (x < 60 ? Math.round(x) : Math.round(x / 5) * 5);
+
+export function varsayilanFiyatlar(fiyatSeviyesi = 1, isTuru: IsTuruId = "kafe"): Record<string, number> {
   const f: Record<string, number> = {};
-  for (const u of KAFE.urunler) f[u.id] = Math.round((u.refFiyat * fiyatSeviyesi) / 5) * 5;
+  for (const u of ISLER[isTuru].urunler) f[u.id] = fiyatYuvarla(u.refFiyat * fiyatSeviyesi);
   return f;
 }
 
 /** Kepenk açmadan önceki tek seferlik masraflar. */
-export function kurulumMaliyeti(dukkanId: string, paket: PaketId) {
+export function kurulumMaliyeti(dukkanId: string, paket: PaketId, isTuru: IsTuruId = "kafe") {
   const dk = MAHALLE.dukkanlar.find((d) => d.id === dukkanId)!;
-  const p = KAFE.paketler[paket];
+  const p = ISLER[isTuru].paketler[paket];
   const depozito = dk.netKira * D.giderler.depozitoKira;
   const ruhsat = D.giderler.ruhsatHarci;
   return { depozito, ruhsat, tadilat: p.maliyet, toplam: depozito + ruhsat + p.maliyet };
@@ -47,7 +58,7 @@ function yeniPersonel(s: OyunDurumu, tip: PersonelTipi, ay: number): Personel {
   const ad = personelAdlari[(s.sonrakiPersonelId * 7 + s.tohum) % personelAdlari.length];
   return {
     id: s.sonrakiPersonelId++,
-    ad: `${ad} (${t.ad.toLowerCase()})`,
+    ad: `${ad} (${tur(s).personel[tip].toLocaleLowerCase("tr-TR")})`,
     tip,
     brutMaas: Math.round(s.asgariBrut * t.maasCarpani),
     beceri: t.beceri,
@@ -58,12 +69,15 @@ function yeniPersonel(s: OyunDurumu, tip: PersonelTipi, ay: number): Personel {
 export function yeniOyun(secim: KurulumSecimi): OyunDurumu {
   const tohum = secim.tohum ?? Math.floor(Math.random() * 2 ** 31);
   const dk = MAHALLE.dukkanlar.find((d) => d.id === secim.dukkanId)!;
-  const paket = KAFE.paketler[secim.paket];
+  const isTuru = secim.isTuru ?? "kafe";
+  const T = ISLER[isTuru];
+  const paket = T.paketler[secim.paket];
   const sermaye = MAHALLE.modlar[secim.mod].sermaye;
-  const kur = kurulumMaliyeti(secim.dukkanId, secim.paket);
+  const kur = kurulumMaliyeti(secim.dukkanId, secim.paket, isTuru);
   const s: OyunDurumu = {
     surum: 1,
     tohum,
+    isTuru,
     mod: secim.mod,
     baslangicSermaye: sermaye,
     dukkanId: secim.dukkanId,
@@ -94,12 +108,12 @@ export function yeniOyun(secim: KurulumSecimi): OyunDurumu {
     vergiTaksitleri: [],
     odenenGelirVergisi: 0,
     setupAmortisman: kur.tadilat / (1 + K.kdv.genel) / (K.amortismanYili * 12),
-    rakipler: MAHALLE.npc.map((n, i) => ({
+    rakipler: T.rakipler.map((n, i) => ({
       ...n, tabanEndeks: n.fiyatEndeksi, fiyatlamaPeriyodu: 3 + (i % 3), acik: true, dusukPayAy: 0, sonFiyatAyi: 0,
     })),
     bekleyenOlaylar: [],
     aktifEtkiler: [],
-    kararlar: { fiyatlar: varsayilanFiyatlar(), stok: "normal", acikSaat: 12, pazarlama: 15000 },
+    kararlar: { fiyatlar: varsayilanFiyatlar(1, isTuru), stok: "normal", acikSaat: T.varsayilanSaat, pazarlama: 15000 },
     raporlar: [],
     iflas: false,
     bitti: false,
@@ -114,10 +128,10 @@ export function takvim(ay: number) {
 
 export const AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
-export function urunFiyatEndeksleri(fiyatlar: Record<string, number>, fiyatSeviyesi: number) {
+export function urunFiyatEndeksleri(fiyatlar: Record<string, number>, fiyatSeviyesi: number, T: IsTuru = ISLER.kafe) {
   const r: Record<string, number> = {};
   let toplam = 0;
-  for (const u of KAFE.urunler) {
+  for (const u of T.urunler) {
     r[u.id] = (fiyatlar[u.id] ?? u.refFiyat) / (u.refFiyat * fiyatSeviyesi);
     toplam += r[u.id] * u.pay;
   }
@@ -127,17 +141,17 @@ export function urunFiyatEndeksleri(fiyatlar: Record<string, number>, fiyatSeviy
 function kalite(s: OyunDurumu) {
   const beceriler = [s.sahipBeceri, ...s.personel.map((p) => p.beceri)];
   const ort = beceriler.reduce((a, b) => a + b, 0) / beceriler.length;
-  return clamp(0.6 * s.dekor + 0.4 * ort + (s.ekipman ? KAFE.ekipman.kaliteArtisi : 0));
+  return clamp(0.6 * s.dekor + 0.4 * ort + (s.ekipman ? tur(s).ekipman.kaliteArtisi : 0));
 }
 
 export function kapasiteHesapla(s: OyunDurumu, acikSaat: number) {
-  const c = D.kapasite;
+  const c = { ...D.kapasite, ...tur(s).kapasite };
   const kisiSaat = (s.personel.length + 1) * c.aylikCalismaSaati;
   const acikSaatAy = acikSaat * c.acikGun;
   const karsilama = clamp(kisiSaat / acikSaatAy);
   const etkinSaat = acikSaatAy * karsilama;
   const servis = Math.min(kisiSaat, etkinSaat * 3) * c.kisiSaatBasiMusteri;
-  const oturma = s.sandalye * etkinSaat * c.sandalyeSaatBasiMusteri;
+  const oturma = s.sandalye * etkinSaat * c.yerSaatBasiMusteri;
   return { kapasite: Math.floor(Math.min(servis, oturma)), karsilama, etkinSaat, servis, oturma };
 }
 
@@ -154,11 +168,13 @@ function olaylariIsle(s: OyunDurumu, ay: number, olaylar: Olay[]) {
   for (const b of s.bekleyenOlaylar) {
     if (b.ay !== ay) { kalan.push(b); continue; }
     if (b.id === "kur") {
+      // Toptan fiyatlar hemen sıçrar; perakende fiyatlar ve rakipler 4 ayda yetişir (enflasyon hızlanır, toptan fark kapanır).
       s.toptanCarpani *= 1.12;
-      s.aktifEtkiler.push({ id: "enflasyon", bitisAy: ay + 3, carpan: 0.012 });
-      olaylar.push({ id: "kur", baslik: "Kur şoku", tur: "kotu", metin: "Döviz yükseldi. Toptan kahve, süt ve şeker fiyatları %12 arttı, enflasyon üç ay hızlanacak." });
+      s.aktifEtkiler.push({ id: "enflasyon", bitisAy: ay + 4, carpan: 0.028 });
+      olaylar.push({ id: "kur", baslik: "Kur şoku", tur: "kotu", metin: "Döviz yükseldi. Toptancı fiyatları bir anda %12 arttı. Rakipler fiyatlarını birkaç ayda yükseltecek; marjını korumak için sen de fiyatlarını güncelle." });
     } else if (b.id === "rakip") {
-      const r: Rakip = { ad: "Yeni Nesil Kahveci", kalite: 0.68, bilinirlik: 0.3, memnuniyet: 0.65, konum: 0.85, fiyatEndeksi: 0.95, tabanEndeks: 0.95, fiyatlamaPeriyodu: 4, kapasite: 6500, acik: true, dusukPayAy: 0, sonFiyatAyi: ay };
+      const y: RakipAyar = tur(s).yeniRakip;
+      const r: Rakip = { ...y, yerId: "r-yeni", tabanEndeks: y.fiyatEndeksi, fiyatlamaPeriyodu: 4, acik: true, dusukPayAy: 0, sonFiyatAyi: ay };
       s.rakipler.push(r);
       olaylar.push({ id: "rakip", baslik: "Karşına rakip açıldı", tur: "kotu", metin: `${r.ad} kepenk açtı. Açılışa özel fiyatlarla müşteri çekmeye çalışacak.` });
     } else if (b.id === "altyapi") {
@@ -166,7 +182,7 @@ function olaylariIsle(s: OyunDurumu, ay: number, olaylar: Olay[]) {
       olaylar.push({ id: "altyapi", baslik: "Sokakta altyapı çalışması", tur: "kotu", metin: "Doğalgaz kazısı başladı. İki ay boyunca yaya trafiği %20 azalacak." });
     } else if (b.id === "dalga") {
       s.aktifEtkiler.push({ id: "talep", bitisAy: ay + 2, carpan: 1.18 });
-      olaylar.push({ id: "dalga", baslik: "Talep patlaması", tur: "iyi", metin: "Mahalleye yeni bir ofis binası taşındı. Üç ay boyunca kafe talebi yüksek olacak." });
+      olaylar.push({ id: "dalga", baslik: "Talep patlaması", tur: "iyi", metin: "Mahalleye yeni bir ofis binası taşındı. Üç ay boyunca talep yüksek olacak." });
     }
   }
   s.bekleyenOlaylar = kalan;
@@ -189,7 +205,7 @@ function olaylariIsle(s: OyunDurumu, ay: number, olaylar: Olay[]) {
       olaylar.push({ id: "uyari-kur", baslik: "Toptancılar zam bekliyor", tur: "uyari", metin: "Piyasada kur hareketi konuşuluyor. Önümüzdeki ay toptan fiyatlar artabilir. Fiyat listeni gözden geçir." });
     } else if (!bekliyor("rakip") && sayi("rakip") < 1 && ay >= 4 && rng() < 0.05) {
       s.bekleyenOlaylar.push({ id: "rakip", ay: ay + 1 });
-      olaylar.push({ id: "uyari-rakip", baslik: "Karşı dükkâna tadilat başladı", tur: "uyari", metin: "Karşıdaki boş dükkâna kafe ekipmanı taşınıyor. Önümüzdeki ay bir rakip açılabilir." });
+      olaylar.push({ id: "uyari-rakip", baslik: "Karşı dükkâna tadilat başladı", tur: "uyari", metin: "Karşıdaki boş dükkâna tadilat başladı, tabelası senin işine benziyor. Önümüzdeki ay bir rakip açılabilir." });
     } else if (!bekliyor("altyapi") && rng() < 0.03) {
       s.bekleyenOlaylar.push({ id: "altyapi", ay: ay + 1 });
       olaylar.push({ id: "uyari-altyapi", baslik: "Belediye duyurusu", tur: "uyari", metin: "Sokağında önümüzdeki ay altyapı çalışması yapılacak." });
@@ -243,6 +259,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   let indirilecekKdv = 0;
   let matrahGider = 0; // vergiden düşülebilir giderler (KDV hariç)
   const rng = monthRng(s.tohum, ay, 2);
+  const T = tur(s);
 
   olaylariIsle(s, ay, olaylar);
   const fs = s.fiyatSeviyesi; // bu ayın fiyat seviyesi; enflasyon ay sonunda işler
@@ -269,15 +286,15 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     olaylar.push({ id: "kredi", baslik: "Kredi kullandın", tur: "bilgi", metin: `${fmt(P)} kredi, 12 ay vadeli, aylık taksit ${fmt(taksit)} (aylık faiz %${(r * 100).toFixed(1)}).` });
   }
   if (kararlar.tadilatYenile) {
-    const tutar = KAFE.paketler[s.paket].maliyet * KAFE.yenilemeOrani * fs;
+    const tutar = T.paketler[s.paket].maliyet * T.yenilemeOrani * fs;
     gider("tadilat", "Tadilat yenileme", tutar, "Dekor eski haline döndü. Gider 5 yılda amortismanla vergiden düşülür.");
     indirilecekKdv += tutar - tutar / (1 + K.kdv.genel);
     s.setupAmortisman += tutar / (1 + K.kdv.genel) / (K.amortismanYili * 12);
     s.dekor = s.dekorTaban;
   }
   if (kararlar.ekipmanAl && !s.ekipman) {
-    const tutar = KAFE.ekipman.maliyet * fs;
-    gider("ekipman", KAFE.ekipman.ad, tutar, "Kaliteyi kalıcı olarak artırır. 5 yılda amortismanla vergiden düşülür.");
+    const tutar = T.ekipman.maliyet * fs;
+    gider("ekipman", T.ekipman.ad, tutar, "Kaliteyi kalıcı olarak artırır. 5 yılda amortismanla vergiden düşülür.");
     indirilecekKdv += tutar - tutar / (1 + K.kdv.genel);
     s.setupAmortisman += tutar / (1 + K.kdv.genel) / (K.amortismanYili * 12);
     s.ekipman = true;
@@ -285,11 +302,11 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
 
   // --- Talep ---
   const acikSaat = clamp(kararlar.acikSaat, 8, 16);
-  const fe = urunFiyatEndeksleri(kararlar.fiyatlar, fs);
+  const fe = urunFiyatEndeksleri(kararlar.fiyatlar, fs, T);
   const q = kalite(s);
   const kap = kapasiteHesapla(s, acikSaat);
-  const t = D.talep;
-  const c = t.katsayi;
+  const t = T.talep;
+  const c = D.talep.katsayi;
   const talepCarpani = s.aktifEtkiler.filter((e) => e.id === "talep").reduce((a, e) => a * e.carpan, 1);
   const ilkAy = ay === 1 ? 0.7 : 1; // ruhsat ve açılış süreci: ilk ay ~3 hafta açık
   const potansiyel = MAHALLE.nufus * t.kisiBasiAylikZiyaret * t.sezonsallik[takvimAyi - 1] * talepCarpani;
@@ -311,7 +328,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   const rakipU = s.rakipler.map((r) => (r.acik ? fayda(r.kalite, r.bilinirlik, r.memnuniyet, r.konum, r.fiyatEndeksi, 12) : -Infinity));
   const payda = Math.exp(t.disariSecenekFaydasi) + Math.exp(oyuncuU) + rakipU.reduce((a, u) => a + Math.exp(u), 0);
   const pay = Math.exp(oyuncuU) / payda;
-  const stok = D.stok[kararlar.stok];
+  const stok = T.stok[kararlar.stok];
   const talepEden = potansiyel * pay * ilkAy;
   const stokKaybi = talepEden * stok.kayipTalep;
   const kapasite = kap.kapasite * ilkAy;
@@ -330,21 +347,24 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   });
 
   // --- Gelir ---
-  let ciroKdvDahil = 0;
-  let malMaliyetiNet = 0;
-  for (const u of KAFE.urunler) {
+  // Her ürünün KDV oranı farklı olabilir (ekmek %1, paketli gıda %10, içecek ve temizlik %20).
+  let ciroKdvDahil = 0, ciroNet = 0, malMaliyetiNet = 0, malKdv = 0;
+  for (const u of T.urunler) {
     const adet = musteri * u.pay * t.kisiBasiUrun * fe.urun[u.id] ** -u.esneklik;
-    ciroKdvDahil += adet * (kararlar.fiyatlar[u.id] ?? u.refFiyat);
-    malMaliyetiNet += adet * u.maliyet * fs * s.toptanCarpani * (1 + stok.fire);
+    const satis = adet * (kararlar.fiyatlar[u.id] ?? u.refFiyat);
+    ciroKdvDahil += satis;
+    ciroNet += satis / (1 + u.kdv);
+    const mal = adet * u.maliyet * fs * s.toptanCarpani * (1 + stok.fire);
+    malMaliyetiNet += mal;
+    malKdv += mal * u.kdv;
   }
-  const ciroNet = ciroKdvDahil / (1 + K.kdv.yiyecekIcecekSatis);
   const hesaplananKdv = ciroKdvDahil - ciroNet;
 
   // --- Giderler ---
-  const malOdeme = malMaliyetiNet * (1 + K.kdv.gidaAlis);
-  indirilecekKdv += malOdeme - malMaliyetiNet;
+  const malOdeme = malMaliyetiNet + malKdv;
+  indirilecekKdv += malKdv;
   matrahGider += malMaliyetiNet;
-  gider("mal", "Mal alışı (toptancı)", malOdeme, `Kahve, süt, şeker, tatlı. Fire payı %${Math.round(stok.fire * 100)} dahil, %${Math.round(K.kdv.gidaAlis * 100)} KDV dahil.`);
+  gider("mal", T.davranis === "berber" ? "Sarf ve kozmetik (toptancı)" : "Mal alışı (toptancı)", malOdeme, `${T.urunler.map((u) => u.ad.toLocaleLowerCase("tr-TR")).join(", ")}. Fire payı %${Math.round(stok.fire * 100)} ve alış KDV'si dahil.`);
 
   const kira = kiraBrut(s.netKira, K);
   gider("kira", "Kira (ev sahibine net)", s.netKira, "Ev sahibine yatırılan net kira.");
@@ -361,13 +381,13 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   gider("bagkur", "Bağ-Kur primi (senin)", bagkur, "İşletme sahibi olarak kendi sosyal güvenlik primin. En düşük kazanç üzerinden.");
   matrahGider += bagkur;
 
-  const faturaNet = (D.giderler.faturaSabit + D.giderler.faturaSaatBasi * acikSaat * D.kapasite.acikGun + D.giderler.faturaMusteriBasi * musteri) * fs;
+  const faturaNet = (T.giderler.faturaSabit + T.giderler.faturaSaatBasi * acikSaat * D.kapasite.acikGun + T.giderler.faturaMusteriBasi * musteri) * fs;
   gider("fatura", "Elektrik, su, doğalgaz, internet", faturaNet * (1 + K.kdv.genel), "Açık saatlere ve müşteri sayısına göre değişir.");
   indirilecekKdv += faturaNet * K.kdv.genel;
   matrahGider += faturaNet;
 
-  const sarfNet = D.giderler.sarfMusteriBasi * musteri * fs;
-  gider("sarf", "Sarf malzeme ve temizlik", sarfNet * (1 + K.kdv.genel), "Karton bardak, peçete, paket, temizlik malzemesi.");
+  const sarfNet = T.giderler.sarfMusteriBasi * musteri * fs;
+  gider("sarf", "Sarf malzeme ve temizlik", sarfNet * (1 + K.kdv.genel), "Poşet, ambalaj, peçete, havlu, temizlik malzemesi.");
   indirilecekKdv += sarfNet * K.kdv.genel;
   matrahGider += sarfNet;
 
@@ -457,7 +477,7 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
   const pzEtki = D.pazarlama.etki * (1 - Math.exp(-pazarlama / (D.pazarlama.olcek * fs)));
   const agiz = D.bilinirlik.agizdanAgiza * s.memnuniyet * Math.min(1, musteri / 3000);
   s.bilinirlik = clamp(s.bilinirlik + (1 - s.bilinirlik) * (agiz + pzEtki) - D.bilinirlik.sonum * s.bilinirlik);
-  s.dekor = Math.max(0.2, s.dekor - KAFE.dekorAsinma);
+  s.dekor = Math.max(0.2, s.dekor - T.dekorAsinma);
   s.sahipBeceri = clamp(s.sahipBeceri + 0.006, 0, 0.8);
 
   // Personel: beceri artar, düşük maaş veya fazla yük istifa getirir
@@ -469,12 +489,20 @@ export function ayiKapat(onceki: OyunDurumu, kararlar: Kararlar): OyunDurumu {
     const eksik = Math.max(0, (beklenen - p.brutMaas) / beklenen);
     const olasilik = D.personel.istifaTaban + 1.5 * eksik + (yuk > 0.95 ? 0.06 : 0);
     if (ay > p.baslangicAyi && rng() < olasilik) {
+      if (T.ustaBagliligi > 0) {
+        // Hizmet işlerinde müşteri ustaya bağlıdır: usta giderse müşterisinin bir kısmını götürür.
+        const etki = T.ustaBagliligi * (p.beceri / 0.7);
+        s.bilinirlik = clamp(s.bilinirlik - etki);
+        s.memnuniyet = clamp(s.memnuniyet - etki / 2);
+      }
       olaylar.push({ id: "istifa", baslik: `${p.ad} istifa etti`, tur: "kotu", metin: eksik > 0.02 ? "Maaşını piyasanın altında buldu ve başka bir kafeye geçti." : yuk > 0.95 ? "İş yükünden yoruldu ve ayrıldı." : "Kişisel nedenlerle ayrıldı." });
     } else kalanPersonel.push(p);
   }
   s.personel = kalanPersonel;
 
   s.aktifEtkiler = s.aktifEtkiler.filter((e) => e.bitisAy > ay);
+  // Kur şokunun toptan farkı, perakende fiyatlar yetiştikçe kapanır
+  if (s.toptanCarpani > 1) s.toptanCarpani = 1 + (s.toptanCarpani - 1) * 0.75;
   // Enflasyon: gelecek ayın fiyat seviyesi
   const ekEnf = s.aktifEtkiler.filter((e) => e.id === "enflasyon").reduce((a, e) => a + e.carpan, 0);
   s.aylikEnflasyon = D.enflasyon.aylikBaz + ekEnf;

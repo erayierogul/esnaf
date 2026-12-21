@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { Karakter, rastgeleGorunum, type Gorunum } from "./karakter";
 import { rngFrom } from "../engine/rng";
+import type { IsTuruId } from "../engine/types";
+import { icDuzenKur, type IcDuzen } from "./ic";
 
 /** Sokaktaki dükkân yerleri. id'si mahalle.json'daki kiralık dükkânlarla eşleşir. */
 export interface Yer { id: string; x: number; kuzey: boolean; tip: "kiralik" | "rakip" | "dekor"; ad: string; renk: string; kat: number }
@@ -32,6 +34,8 @@ export interface DunyaOlaylari {
 
 export interface DukkanBilgisi {
   yerId: string;
+  isTuru: IsTuruId;
+  davranis: "otur" | "berber" | "alisveris";
   ad: string;
   sandalye: number;
   personel: number;
@@ -71,11 +75,13 @@ export class Dunya {
   private tiklanabilir: THREE.Object3D[] = [];
   private oyuncu: Karakter;
   private yayalar: Karakter[] = [];
-  private musteriler: { k: Karakter; durum: string; t: number; koltuk?: number }[] = [];
+  private musteriler: { k: Karakter; durum: string; t: number; koltuk?: number; bekleme?: number }[] = [];
   private calisanlar: Karakter[] = [];
   private iceride = false;
   private icGrup = new THREE.Group();
   private koltuklar: { p: THREE.Vector3; dolu: boolean; bak: THREE.Vector3 }[] = [];
+  private bekleme: { p: THREE.Vector3; dolu: boolean; bak: THREE.Vector3 }[] = [];
+  private duzen: IcDuzen | null = null;
   private bilgi: DukkanBilgisi | null = null;
   private tabelalar = new Map<string, THREE.Mesh>();
   private vurgular = new Map<string, THREE.Mesh>();
@@ -314,26 +320,6 @@ export class Dunya {
     sol.position.set(-6.5, 1.7, 0); sol.receiveShadow = true; g.add(sol);
     const supurge = new THREE.Mesh(new THREE.BoxGeometry(13, 0.5, 0.32), lam("#6b4a2f"));
     supurge.position.set(0, 0.25, -4.98); g.add(supurge);
-    // tezgâh
-    const tez = new THREE.Mesh(new THREE.BoxGeometry(6, 1.1, 1), lam("#7a4e2d"));
-    tez.position.set(-2.5, 0.55, -2.8); tez.castShadow = true; g.add(tez);
-    const tezUst = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.08, 1.1), lam("#e9e4dc"));
-    tezUst.position.set(-2.5, 1.14, -2.8); g.add(tezUst);
-    const makine = new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 0.6), lam("#b8bec6"));
-    makine.position.set(-4.3, 1.5, -3); makine.castShadow = true; g.add(makine);
-    const vitrinDolap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 0.7), new THREE.MeshLambertMaterial({ color: "#cfe8f2", transparent: true, opacity: 0.7 }));
-    vitrinDolap.position.set(-1.2, 1.48, -2.8); g.add(vitrinDolap);
-    for (let i = 0; i < 4; i++) {
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 10), lam(["#e7b36a", "#7a3e2a", "#f2d0c4", "#e7b36a"][i]));
-      t.position.set(-1.7 + i * 0.33, 1.3, -2.8); g.add(t);
-    }
-    // raflar, saksı
-    const raf = new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 0.4), lam("#7a4e2d"));
-    raf.position.set(-2.5, 2.4, -4.7); g.add(raf);
-    for (let i = 0; i < 7; i++) {
-      const k = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.35, 8), lam(["#d64545", "#2f6fb3", "#e0a92e", "#3c9a5f"][i % 4]));
-      k.position.set(-4.2 + i * 0.55, 2.62, -4.7); g.add(k);
-    }
     const saksi = new THREE.Group();
     const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.25, 0.5, 10), lam("#b4603d"));
     sk.position.y = 0.25;
@@ -351,34 +337,16 @@ export class Dunya {
     this.etiketler.forEach((e) => (e.el.style.display = "none"));
   }
 
-  private mobilyaKur(sandalye: number) {
+  private mobilyaKur(tur: IsTuruId, yer: number) {
     for (const o of [...this.icGrup.children]) if (o.userData.mobilya) this.icGrup.remove(o);
-    this.koltuklar = [];
-    const masa = Math.max(2, Math.min(12, Math.round(sandalye / 4)));
-    const yerler: [number, number][] = [];
-    for (let i = 0; i < 12; i++) yerler.push([-4.6 + (i % 4) * 2.9, -0.6 + Math.floor(i / 4) * 2.1]);
-    for (let i = 0; i < masa; i++) {
-      const [x, z] = yerler[i];
-      const m = new THREE.Group(); m.userData.mobilya = true;
-      const ust = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 14), lam("#f2efe6"));
-      ust.position.y = 0.8;
-      const ayak = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), lam("#333"));
-      ayak.position.y = 0.4;
-      const fincan = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.1, 8), lam("#fff"));
-      fincan.position.set(0.1, 0.88, 0);
-      m.add(ust, ayak, fincan);
-      for (const dx of [-0.7, 0.7]) {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.45), lam("#a0522d"));
-        s.position.set(dx, 0.45, 0);
-        const sr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.45), lam("#a0522d"));
-        sr.position.set(dx * 1.3, 0.72, 0);
-        m.add(s, sr);
-        this.koltuklar.push({ p: new THREE.Vector3(x + dx, 0, z).add(IC), dolu: false, bak: new THREE.Vector3(x, 0, z).add(IC) });
-      }
-      m.position.set(x, 0, z);
-      m.traverse((o) => { o.castShadow = true; });
-      this.icGrup.add(m);
-    }
+    for (const m of this.musteriler) this.scene.remove(m.k.grup);
+    this.musteriler = [];
+    const d = icDuzenKur(tur, yer, rngFrom(31));
+    this.icGrup.add(d.grup);
+    const w = (p: THREE.Vector3) => p.clone().add(IC);
+    this.duzen = d;
+    this.koltuklar = d.koltuklar.map((k) => ({ p: w(k.p), bak: w(k.bak), dolu: false }));
+    this.bekleme = d.bekleme.map((k) => ({ p: w(k.p), bak: w(k.bak), dolu: false }));
   }
 
   private menuCiz(menu: { ad: string; fiyat: number }[], ad: string) {
@@ -419,19 +387,21 @@ export class Dunya {
         tab.userData.yazi = yazi;
       }
     }
-    if (b && (!eski || eski.sandalye !== b.sandalye)) this.mobilyaKur(b.sandalye);
+    const yeniDuzen = b && (!eski || eski.sandalye !== b.sandalye || eski.isTuru !== b.isTuru);
+    if (yeniDuzen) this.mobilyaKur(b!.isTuru, b!.sandalye);
     if (b) this.menuCiz(b.menu, b.ad);
-    if (b && (!eski || eski.personel !== b.personel)) this.calisanKur(b.personel);
+    if (b && (yeniDuzen || eski!.personel !== b.personel)) this.calisanKur(b.personel);
   }
 
   private calisanKur(n: number) {
     for (const c of this.calisanlar) this.scene.remove(c.grup);
     this.calisanlar = [];
     const r = rngFrom(5);
-    for (let i = 0; i < Math.min(n, 5); i++) {
-      const k = new Karakter({ ...rastgeleGorunum(r), onluk: "#3b5f4a" });
-      k.grup.position.copy(IC).add(new THREE.Vector3(-4.6 + i * 1.3, 0, -3.8));
-      k.grup.rotation.y = 0;
+    const yerler = this.duzen?.calisanlar ?? [];
+    for (let i = 0; i < Math.min(n, yerler.length); i++) {
+      const k = new Karakter({ ...rastgeleGorunum(r), onluk: this.bilgi?.isTuru === "berber" ? "#f2efe6" : "#3b5f4a" });
+      k.grup.position.copy(yerler[i].p).add(IC);
+      k.bak(yerler[i].bak.clone().add(IC));
       this.scene.add(k.grup);
       this.calisanlar.push(k);
     }
@@ -637,44 +607,71 @@ export class Dunya {
 
   private musteriDongusu(dt: number) {
     const b = this.bilgi!;
+    const d = this.duzen;
+    if (!d) return;
     // Simülasyondaki günlük müşteri sayısını sahnede okunur bir hıza çevir
-    const dakikada = THREE.MathUtils.clamp(b.gunlukMusteri / 5, 4, 24);
+    const dakikada = THREE.MathUtils.clamp(b.gunlukMusteri / (b.davranis === "berber" ? 1.2 : 5), 3, 24);
+    const kapi = IC.clone().add(new THREE.Vector3(4.5, 0, 4.8));
+    const w = (p: THREE.Vector3) => p.clone().add(IC);
     this.sonrakiMusteri -= dt;
-    const icerdeki = this.musteriler.length;
-    if (this.sonrakiMusteri <= 0 && icerdeki < 16) {
+    if (this.sonrakiMusteri <= 0 && this.musteriler.length < 16) {
       this.sonrakiMusteri = (60 / dakikada) * (0.6 + this.rng() * 0.8);
       const k = new Karakter(rastgeleGorunum(this.rng), 0.95);
       k.hiz = 2.2;
       k.grup.position.copy(IC).add(new THREE.Vector3(4.5, 0, 4.6));
       this.scene.add(k.grup);
-      const sira = this.musteriler.filter((m) => m.durum === "sira" || m.durum === "siraya").length;
-      const yer = IC.clone().add(new THREE.Vector3(-2.5 + Math.min(sira, 5) * 0.2, 0, -1.6 + Math.min(sira, 5) * 0.75));
-      const m = { k, durum: "siraya", t: 0, koltuk: undefined as number | undefined };
-      k.git([yer], () => { m.durum = "sira"; m.t = 1.5 + this.rng() * 2.5; k.bak(IC.clone().add(new THREE.Vector3(-2.5, 0, -3))); });
+      const m = { k, durum: "", t: 0, koltuk: undefined as number | undefined, bekleme: undefined as number | undefined };
       this.musteriler.push(m);
+      const siraya = () => {
+        const sira = this.musteriler.filter((x) => x.durum === "sira" || x.durum === "siraya").length;
+        const n = Math.min(sira, 6);
+        m.durum = "siraya";
+        k.git([w(d.siraBasi.clone().addScaledVector(d.siraYonu, n))], () => { m.durum = "sira"; m.t = 1.5 + this.rng() * 2.5; k.bak(w(d.siraBasi.clone().addScaledVector(d.siraYonu, -2))); });
+      };
+      if (b.davranis === "berber") { m.durum = "bekliyor"; m.t = 0; }
+      else if (b.davranis === "alisveris" && d.raflar.length) {
+        const duraklar = [...d.raflar].sort(() => this.rng() - 0.5).slice(0, 1 + Math.floor(this.rng() * 2)).map(w);
+        m.durum = "gezinti";
+        k.git(duraklar, () => { m.durum = "bakiyor"; m.t = 1 + this.rng() * 1.5; });
+        (m as unknown as { sonra: () => void }).sonra = siraya;
+      } else siraya();
     }
+    const cik = (m: (typeof this.musteriler)[0]) => { m.durum = "cikiyor"; m.k.oturuyor = false; m.k.git([kapi], () => (m.durum = "bitti")); };
     for (const m of this.musteriler) {
       m.k.guncelle(dt);
-      if (m.durum === "sira") {
+      if (m.durum === "bakiyor") { m.t -= dt; if (m.t <= 0) (m as unknown as { sonra: () => void }).sonra(); }
+      else if (m.durum === "bekliyor") {
+        // Berber: boş koltuk varsa otur, yoksa bankta bekle
+        const bos = this.koltuklar.findIndex((x) => !x.dolu);
+        if (bos >= 0) {
+          if (m.bekleme != null) { this.bekleme[m.bekleme].dolu = false; m.bekleme = undefined; m.k.oturuyor = false; }
+          this.koltuklar[bos].dolu = true; m.koltuk = bos; m.durum = "oturmaya";
+          m.k.git([this.koltuklar[bos].p], () => { m.durum = "oturuyor"; m.t = 10 + this.rng() * 8; m.k.oturuyor = true; m.k.bak(this.koltuklar[bos].bak); });
+        } else if (m.bekleme == null) {
+          const bb = this.bekleme.findIndex((x) => !x.dolu);
+          if (bb < 0) { cik(m); continue; } // yer yok, müşteri kaçtı
+          this.bekleme[bb].dolu = true; m.bekleme = bb; m.durum = "bankaya";
+          m.k.git([this.bekleme[bb].p], () => { m.durum = "bekliyor"; m.k.oturuyor = true; m.k.bak(this.bekleme[bb].bak); });
+        }
+      } else if (m.durum === "sira") {
         m.t -= dt;
         if (m.t <= 0) {
-          const bos = this.koltuklar.map((k, i) => (k.dolu ? -1 : i)).filter((i) => i >= 0);
-          if (bos.length && this.rng() < 0.8) {
+          const bos = this.koltuklar.map((x, i) => (x.dolu ? -1 : i)).filter((i) => i >= 0);
+          if (b.davranis === "otur" && bos.length && this.rng() < 0.8) {
             const i = bos[Math.floor(this.rng() * bos.length)];
             this.koltuklar[i].dolu = true; m.koltuk = i; m.durum = "oturmaya";
             m.k.git([this.koltuklar[i].p], () => { m.durum = "oturuyor"; m.t = 8 + this.rng() * 14; m.k.oturuyor = true; m.k.bak(this.koltuklar[i].bak); });
-          } else {
-            m.durum = "cikiyor";
-            m.k.git([IC.clone().add(new THREE.Vector3(4.5, 0, 4.8))], () => (m.durum = "bitti"));
-          }
+          } else if (b.davranis !== "otur" && bos.length && this.rng() < 0.3) {
+            const i = bos[Math.floor(this.rng() * bos.length)];
+            this.koltuklar[i].dolu = true; m.koltuk = i; m.durum = "oturmaya";
+            m.k.git([this.koltuklar[i].p], () => { m.durum = "oturuyor"; m.t = 5 + this.rng() * 6; m.k.bak(this.koltuklar[i].bak); });
+          } else cik(m);
         }
       } else if (m.durum === "oturuyor") {
         m.t -= dt;
         if (m.t <= 0) {
-          m.k.oturuyor = false;
           if (m.koltuk != null) this.koltuklar[m.koltuk].dolu = false;
-          m.durum = "cikiyor";
-          m.k.git([IC.clone().add(new THREE.Vector3(4.5, 0, 4.8))], () => (m.durum = "bitti"));
+          cik(m);
         }
       }
     }

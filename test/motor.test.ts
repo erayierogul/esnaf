@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gelirVergisi, cikisTazminati, bagkurPrimi, kiraBrut, isverenMaliyeti } from "../src/engine/vergi";
-import { ayiKapat, yeniOyun, varsayilanFiyatlar, K, SEZON_AY, sezonOzeti } from "../src/engine/oyun";
+import { ayiKapat, yeniOyun, varsayilanFiyatlar, K, SEZON_AY, sezonOzeti, ISLER } from "../src/engine/oyun";
+import type { IsTuruId } from "../src/engine/types";
 import type { Kararlar, OyunDurumu } from "../src/engine/types";
 
 const kar = (s: OyunDurumu): Kararlar => ({ fiyatlar: varsayilanFiyatlar(s.fiyatSeviyesi), stok: "normal", acikSaat: 12, pazarlama: 15000 });
@@ -66,5 +67,24 @@ describe("motor", () => {
     const s = oyna(9, 2); const kopya = JSON.stringify(s);
     ayiKapat(s, kar(s));
     expect(JSON.stringify(s)).toBe(kopya);
+  });
+});
+
+describe("iş türleri", () => {
+  for (const tur of Object.keys(ISLER) as IsTuruId[]) {
+    it(`${tur}: 36 ay sonlu sayılarla oynanır, KDV ürün bazında hesaplanır`, () => {
+      let s = yeniOyun({ isTuru: tur, mod: "rahat", dukkanId: "kose", paket: "ekonomik", personel: ["cirak"], tohum: 3 });
+      while (!s.bitti) s = ayiKapat(s, { fiyatlar: varsayilanFiyatlar(s.fiyatSeviyesi, tur), stok: "normal", acikSaat: ISLER[tur].varsayilanSaat, pazarlama: 10000 });
+      for (const r of s.raporlar) {
+        expect(Number.isFinite(r.nakit) && Number.isFinite(r.ciroNet)).toBe(true);
+        expect(r.ciroNet).toBeLessThanOrEqual(r.ciroKdvDahil);
+      }
+    });
+  }
+  it("eski kayıt (iş türü yok) kafe olarak devam eder", () => {
+    const s = yeniOyun({ mod: "rahat", dukkanId: "kose", paket: "standart", personel: [], tohum: 1 }) as Partial<ReturnType<typeof yeniOyun>>;
+    delete s.isTuru;
+    const s2 = ayiKapat(s as ReturnType<typeof yeniOyun>, { fiyatlar: varsayilanFiyatlar(), stok: "normal", acikSaat: 12, pazarlama: 0 });
+    expect(s2.raporlar[0].musteri).toBeGreaterThan(0);
   });
 });

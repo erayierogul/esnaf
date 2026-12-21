@@ -1,0 +1,151 @@
+{
+  "id": "bufe",
+  "ad": "Büfe",
+  "yerAdi": "tezgâh",
+  "aciklama": "Düşük marj, yüksek adet. Yaya trafiği her şey; yanlış konum büfeyi bitirir.",
+  "davranis": "alisveris",
+  "varsayilanSaat": 15,
+  "urunler": [
+    {
+      "id": "tost",
+      "ad": "Tost / sandviç",
+      "refFiyat": 120,
+      "maliyet": 45,
+      "pay": 0.25,
+      "esneklik": 1.0,
+      "kdv": 0.1
+    },
+    {
+      "id": "icecek",
+      "ad": "Ayran / meşrubat",
+      "refFiyat": 45,
+      "maliyet": 22,
+      "pay": 0.3,
+      "esneklik": 0.9,
+      "kdv": 0.1
+    },
+    {
+      "id": "atistirmalik",
+      "ad": "Atıştırmalık",
+      "refFiyat": 40,
+      "maliyet": 24,
+      "pay": 0.25,
+      "esneklik": 1.1,
+      "kdv": 0.1
+    },
+    {
+      "id": "sigara",
+      "ad": "Sigara",
+      "refFiyat": 105,
+      "maliyet": 80,
+      "pay": 0.2,
+      "esneklik": 0.3,
+      "kdv": 0.2
+    }
+  ],
+  "paketler": {
+    "ekonomik": {
+      "ad": "Tezgâh ve dolap",
+      "maliyet": 110000,
+      "dekor": 0.45,
+      "sandalye": 1
+    },
+    "standart": {
+      "ad": "Tost makineli büfe",
+      "maliyet": 190000,
+      "dekor": 0.62,
+      "sandalye": 1
+    },
+    "iddiali": {
+      "ad": "Oturmalı büfe",
+      "maliyet": 340000,
+      "dekor": 0.82,
+      "sandalye": 2
+    }
+  },
+  "ekipman": {
+    "ad": "Endüstriyel tost makinesi ve meyve sıkacağı",
+    "maliyet": 70000,
+    "kaliteArtisi": 0.07
+  },
+  "yenilemeOrani": 0.3,
+  "dekorAsinma": 0.006,
+  "talep": {
+    "kisiBasiAylikZiyaret": 0.75,
+    "kisiBasiUrun": 1.5,
+    "disariSecenekFaydasi": 2.0,
+    "sezonsallik": [
+      0.88,
+      0.88,
+      0.97,
+      1.03,
+      1.1,
+      1.12,
+      1.08,
+      1.02,
+      1.05,
+      1.0,
+      0.94,
+      0.9
+    ]
+  },
+  "kapasite": {
+    "kisiSaatBasiMusteri": 16,
+    "yerSaatBasiMusteri": 30
+  },
+  "giderler": {
+    "faturaSabit": 4500,
+    "faturaSaatBasi": 22,
+    "faturaMusteriBasi": 0.4,
+    "sarfMusteriBasi": 2.5
+  },
+  "stok": {
+    "az": {
+      "fire": 0.01,
+      "kayipTalep": 0.1
+    },
+    "normal": {
+      "fire": 0.03,
+      "kayipTalep": 0.03
+    },
+    "bol": {
+      "fire": 0.06,
+      "kayipTalep": 0.0
+    }
+  },
+  "personel": {
+    "cirak": "Tezgâhtar",
+    "deneyimli": "Tostçu usta"
+  },
+  "rakipler": [
+    {
+      "ad": "Durak Büfe",
+      "yerId": "buufe",
+      "kalite": 0.5,
+      "bilinirlik": 0.8,
+      "memnuniyet": 0.62,
+      "konum": 0.9,
+      "fiyatEndeksi": 1.0,
+      "kapasite": 20000
+    },
+    {
+      "ad": "Tekel bayi",
+      "kalite": 0.4,
+      "bilinirlik": 0.6,
+      "memnuniyet": 0.58,
+      "konum": 0.5,
+      "fiyatEndeksi": 0.95,
+      "kapasite": 15000
+    }
+  ],
+  "yeniRakip": {
+    "ad": "Zincir tost dükkânı",
+    "kalite": 0.6,
+    "bilinirlik": 0.4,
+    "memnuniyet": 0.6,
+    "konum": 0.8,
+    "fiyatEndeksi": 1.05,
+    "kapasite": 18000
+  },
+  "ustaBagliligi": 0
+}

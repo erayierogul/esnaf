@@ -1,0 +1,160 @@
+{
+  "id": "bakkal",
+  "ad": "Bakkal",
+  "yerAdi": "kasa",
+  "aciklama": "Stok yönetimi işi. Marj düşük, raf çeşitliliği ve bozulan ürün kritik, zincir market fiyatla baskı kurar.",
+  "davranis": "alisveris",
+  "varsayilanSaat": 14,
+  "urunler": [
+    {
+      "id": "temel",
+      "ad": "Ekmek, süt, yumurta",
+      "refFiyat": 45,
+      "maliyet": 35,
+      "pay": 0.35,
+      "esneklik": 0.6,
+      "kdv": 0.01
+    },
+    {
+      "id": "paketli",
+      "ad": "Paketli gıda",
+      "refFiyat": 70,
+      "maliyet": 47,
+      "pay": 0.3,
+      "esneklik": 1.2,
+      "kdv": 0.1
+    },
+    {
+      "id": "icecek",
+      "ad": "İçecek",
+      "refFiyat": 50,
+      "maliyet": 30,
+      "pay": 0.2,
+      "esneklik": 1.1,
+      "kdv": 0.2
+    },
+    {
+      "id": "temizlik",
+      "ad": "Temizlik / kişisel bakım",
+      "refFiyat": 110,
+      "maliyet": 66,
+      "pay": 0.15,
+      "esneklik": 1.4,
+      "kdv": 0.2
+    }
+  ],
+  "paketler": {
+    "ekonomik": {
+      "ad": "İkinci el raf",
+      "maliyet": 150000,
+      "dekor": 0.45,
+      "sandalye": 1
+    },
+    "standart": {
+      "ad": "Standart market",
+      "maliyet": 280000,
+      "dekor": 0.62,
+      "sandalye": 2
+    },
+    "iddiali": {
+      "ad": "Şarküteri reyonlu",
+      "maliyet": 520000,
+      "dekor": 0.82,
+      "sandalye": 2
+    }
+  },
+  "ekipman": {
+    "ad": "Soğutucu dolap ve şarküteri vitrini",
+    "maliyet": 160000,
+    "kaliteArtisi": 0.07
+  },
+  "yenilemeOrani": 0.25,
+  "dekorAsinma": 0.005,
+  "talep": {
+    "kisiBasiAylikZiyaret": 1.6,
+    "kisiBasiUrun": 3.0,
+    "disariSecenekFaydasi": 2.6,
+    "sezonsallik": [
+      1.0,
+      0.97,
+      1.02,
+      1.0,
+      1.02,
+      1.0,
+      0.95,
+      0.93,
+      1.02,
+      1.0,
+      1.0,
+      1.05
+    ]
+  },
+  "kapasite": {
+    "kisiSaatBasiMusteri": 16,
+    "yerSaatBasiMusteri": 30
+  },
+  "giderler": {
+    "faturaSabit": 9000,
+    "faturaSaatBasi": 40,
+    "faturaMusteriBasi": 0.3,
+    "sarfMusteriBasi": 1.5
+  },
+  "stok": {
+    "az": {
+      "fire": 0.01,
+      "kayipTalep": 0.14
+    },
+    "normal": {
+      "fire": 0.03,
+      "kayipTalep": 0.04
+    },
+    "bol": {
+      "fire": 0.06,
+      "kayipTalep": 0.0
+    }
+  },
+  "personel": {
+    "cirak": "Tezgâhtar",
+    "deneyimli": "Deneyimli tezgâhtar"
+  },
+  "rakipler": [
+    {
+      "ad": "Bakkal Murat",
+      "yerId": "bakkal",
+      "kalite": 0.55,
+      "bilinirlik": 0.8,
+      "memnuniyet": 0.68,
+      "konum": 0.6,
+      "fiyatEndeksi": 1.03,
+      "kapasite": 16000
+    },
+    {
+      "ad": "Zincir market",
+      "kalite": 0.5,
+      "bilinirlik": 0.95,
+      "memnuniyet": 0.55,
+      "konum": 0.8,
+      "fiyatEndeksi": 0.88,
+      "kapasite": 60000
+    },
+    {
+      "ad": "Süpermarket (ana cadde)",
+      "kalite": 0.6,
+      "bilinirlik": 0.85,
+      "memnuniyet": 0.6,
+      "konum": 0.5,
+      "fiyatEndeksi": 0.95,
+      "kapasite": 50000
+    }
+  ],
+  "yeniRakip": {
+    "ad": "İndirim marketi",
+    "kalite": 0.45,
+    "bilinirlik": 0.5,
+    "memnuniyet": 0.55,
+    "konum": 0.85,
+    "fiyatEndeksi": 0.82,
+    "kapasite": 50000
+  },
+  "ustaBagliligi": 0
+}

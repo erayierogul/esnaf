@@ -5,19 +5,40 @@
   "fiyatHassasiyeti": 1.0,
   "ogrenciOrani": 0.3,
   "dukkanlar": [
-    { "id": "ana", "ad": "7. Cadde üstü, 85 m²", "netKira": 52000, "konum": 1.0, "sandalyeCarpani": 1.1 },
-    { "id": "kose", "ad": "Köşe dükkân, ara sokak, 70 m²", "netKira": 36000, "konum": 0.6, "sandalyeCarpani": 1.0 },
-    { "id": "ara", "ad": "Ara sokak, 55 m²", "netKira": 24000, "konum": 0.25, "sandalyeCarpani": 0.8 }
-  ],
-  "npc": [
-    { "ad": "Lale Kafe", "kalite": 0.6, "bilinirlik": 0.65, "memnuniyet": 0.62, "konum": 0.8, "fiyatEndeksi": 1.0, "kapasite": 6000 },
-    { "ad": "Zincir Kahve (şube)", "kalite": 0.55, "bilinirlik": 0.85, "memnuniyet": 0.55, "konum": 1.0, "fiyatEndeksi": 1.12, "kapasite": 9000 },
-    { "ad": "Öğrenci Kafesi", "kalite": 0.45, "bilinirlik": 0.6, "memnuniyet": 0.6, "konum": 0.5, "fiyatEndeksi": 0.82, "kapasite": 7000 },
-    { "ad": "Köşe Kahvecisi", "kalite": 0.5, "bilinirlik": 0.55, "memnuniyet": 0.58, "konum": 0.4, "fiyatEndeksi": 0.92, "kapasite": 4500 }
+    {
+      "id": "ana",
+      "ad": "7. Cadde üstü, 85 m²",
+      "netKira": 52000,
+      "konum": 1.0,
+      "sandalyeCarpani": 1.1
+    },
+    {
+      "id": "kose",
+      "ad": "Köşe dükkân, ara sokak, 70 m²",
+      "netKira": 36000,
+      "konum": 0.6,
+      "sandalyeCarpani": 1.0
+    },
+    {
+      "id": "ara",
+      "ad": "Ara sokak, 55 m²",
+      "netKira": 24000,
+      "konum": 0.25,
+      "sandalyeCarpani": 0.8
+    }
   ],
   "modlar": {
-    "zor": { "ad": "Zor", "sermaye": 300000 },
-    "normal": { "ad": "Normal", "sermaye": 750000 },
-    "rahat": { "ad": "Rahat", "sermaye": 1500000 }
+    "zor": {
+      "ad": "Zor",
+      "sermaye": 300000
+    },
+    "normal": {
+      "ad": "Normal",
+      "sermaye": 750000
+    },
+    "rahat": {
+      "ad": "Rahat",
+      "sermaye": 1500000
+    }
   }
 }

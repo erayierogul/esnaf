@@ -1,11 +1,28 @@
 import type kurallar2026 from "../kurallar/2026.json";
 import type denge from "../ayarlar/denge.json";
-import type kafe from "../ayarlar/kafe.json";
 import type mahalle from "../ayarlar/mahalle.json";
 
 export type Kurallar = typeof kurallar2026;
 export type Denge = typeof denge;
-export type IsTuru = typeof kafe;
+export type IsTuruId = "kafe" | "firin" | "berber" | "bakkal" | "bufe";
+export interface Urun { id: string; ad: string; refFiyat: number; maliyet: number; pay: number; esneklik: number; kdv: number }
+export interface Paket { ad: string; maliyet: number; dekor: number; sandalye: number }
+export interface RakipAyar { ad: string; yerId?: string; kalite: number; bilinirlik: number; memnuniyet: number; konum: number; fiyatEndeksi: number; kapasite: number }
+export interface IsTuru {
+  id: IsTuruId; ad: string; yerAdi: string; aciklama: string; davranis: "otur" | "berber" | "alisveris"; varsayilanSaat: number;
+  urunler: Urun[];
+  paketler: Record<"ekonomik" | "standart" | "iddiali", Paket>;
+  ekipman: { ad: string; maliyet: number; kaliteArtisi: number };
+  yenilemeOrani: number; dekorAsinma: number;
+  talep: { kisiBasiAylikZiyaret: number; kisiBasiUrun: number; disariSecenekFaydasi: number; sezonsallik: number[] };
+  kapasite: { kisiSaatBasiMusteri: number; yerSaatBasiMusteri: number };
+  giderler: { faturaSabit: number; faturaSaatBasi: number; faturaMusteriBasi: number; sarfMusteriBasi: number };
+  stok: Record<"az" | "normal" | "bol", { fire: number; kayipTalep: number }>;
+  personel: Record<"cirak" | "deneyimli", string>;
+  rakipler: RakipAyar[];
+  yeniRakip: RakipAyar;
+  ustaBagliligi: number;
+}
 export type Mahalle = typeof mahalle;
 
 export type Mod = "zor" | "normal" | "rahat";
@@ -39,6 +56,7 @@ export interface Kararlar {
 
 export interface Rakip {
   ad: string;
+  yerId?: string;
   kalite: number;
   bilinirlik: number;
   memnuniyet: number;
@@ -107,6 +125,7 @@ export interface AyRaporu {
 export interface OyunDurumu {
   surum: 1;
   tohum: number;
+  isTuru: IsTuruId;
   mod: Mod;
   baslangicSermaye: number;
   dukkanId: string;

@@ -1,0 +1,151 @@
+{
+  "id": "firin",
+  "ad": "Fırın",
+  "yerAdi": "tezgâh",
+  "aciklama": "Üretim işi. Ekmek ucuz ama her gün satılır, hammadde ve enerji pahalı, fazla üretim fire olur.",
+  "davranis": "alisveris",
+  "varsayilanSaat": 14,
+  "urunler": [
+    {
+      "id": "ekmek",
+      "ad": "Ekmek",
+      "refFiyat": 15,
+      "maliyet": 8.5,
+      "pay": 0.45,
+      "esneklik": 0.4,
+      "kdv": 0.01
+    },
+    {
+      "id": "simit",
+      "ad": "Simit",
+      "refFiyat": 20,
+      "maliyet": 8,
+      "pay": 0.25,
+      "esneklik": 0.9,
+      "kdv": 0.01
+    },
+    {
+      "id": "pogaca",
+      "ad": "Poğaça / açma",
+      "refFiyat": 25,
+      "maliyet": 10,
+      "pay": 0.2,
+      "esneklik": 1.0,
+      "kdv": 0.1
+    },
+    {
+      "id": "pasta",
+      "ad": "Pasta / tatlı",
+      "refFiyat": 120,
+      "maliyet": 55,
+      "pay": 0.1,
+      "esneklik": 1.3,
+      "kdv": 0.1
+    }
+  ],
+  "paketler": {
+    "ekonomik": {
+      "ad": "İkinci el fırın",
+      "maliyet": 420000,
+      "dekor": 0.45,
+      "sandalye": 2
+    },
+    "standart": {
+      "ad": "Yeni taş fırın",
+      "maliyet": 680000,
+      "dekor": 0.62,
+      "sandalye": 3
+    },
+    "iddiali": {
+      "ad": "Butik fırın",
+      "maliyet": 1050000,
+      "dekor": 0.82,
+      "sandalye": 4
+    }
+  },
+  "ekipman": {
+    "ad": "Hamur yoğurma ve şekillendirme makinesi",
+    "maliyet": 240000,
+    "kaliteArtisi": 0.08
+  },
+  "yenilemeOrani": 0.25,
+  "dekorAsinma": 0.007,
+  "talep": {
+    "kisiBasiAylikZiyaret": 1.1,
+    "kisiBasiUrun": 3.2,
+    "disariSecenekFaydasi": 2.3,
+    "sezonsallik": [
+      1.0,
+      0.98,
+      1.02,
+      1.0,
+      1.0,
+      0.95,
+      0.9,
+      0.9,
+      1.02,
+      1.03,
+      1.02,
+      1.05
+    ]
+  },
+  "kapasite": {
+    "kisiSaatBasiMusteri": 14,
+    "yerSaatBasiMusteri": 30
+  },
+  "giderler": {
+    "faturaSabit": 24000,
+    "faturaSaatBasi": 70,
+    "faturaMusteriBasi": 0.6,
+    "sarfMusteriBasi": 2
+  },
+  "stok": {
+    "az": {
+      "fire": 0.03,
+      "kayipTalep": 0.12
+    },
+    "normal": {
+      "fire": 0.08,
+      "kayipTalep": 0.03
+    },
+    "bol": {
+      "fire": 0.16,
+      "kayipTalep": 0.0
+    }
+  },
+  "personel": {
+    "cirak": "Fırın çırağı",
+    "deneyimli": "Usta fırıncı"
+  },
+  "rakipler": [
+    {
+      "ad": "Mahalle Fırını",
+      "yerId": "firin",
+      "kalite": 0.6,
+      "bilinirlik": 0.8,
+      "memnuniyet": 0.65,
+      "konum": 0.7,
+      "fiyatEndeksi": 1.0,
+      "kapasite": 30000
+    },
+    {
+      "ad": "Zincir market ekmek reyonu",
+      "kalite": 0.4,
+      "bilinirlik": 0.9,
+      "memnuniyet": 0.55,
+      "konum": 0.6,
+      "fiyatEndeksi": 0.9,
+      "kapasite": 60000
+    }
+  ],
+  "yeniRakip": {
+    "ad": "Unlu Mamuller Zinciri",
+    "kalite": 0.62,
+    "bilinirlik": 0.4,
+    "memnuniyet": 0.6,
+    "konum": 0.85,
+    "fiyatEndeksi": 1.05,
+    "kapasite": 25000
+  },
+  "ustaBagliligi": 0.02
+}

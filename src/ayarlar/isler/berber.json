@@ -1,0 +1,160 @@
+{
+  "id": "berber",
+  "ad": "Berber",
+  "yerAdi": "koltuk",
+  "aciklama": "Hizmet işi. Mal maliyeti az ama kapasite koltuk ve usta sayısıyla sınırlı; usta giderse müşterisini de götürür.",
+  "davranis": "berber",
+  "varsayilanSaat": 11,
+  "urunler": [
+    {
+      "id": "sac",
+      "ad": "Saç kesimi",
+      "refFiyat": 350,
+      "maliyet": 18,
+      "pay": 0.45,
+      "esneklik": 1.0,
+      "kdv": 0.1
+    },
+    {
+      "id": "sakal",
+      "ad": "Sakal",
+      "refFiyat": 200,
+      "maliyet": 12,
+      "pay": 0.2,
+      "esneklik": 1.1,
+      "kdv": 0.1
+    },
+    {
+      "id": "sacsakal",
+      "ad": "Saç + sakal",
+      "refFiyat": 500,
+      "maliyet": 28,
+      "pay": 0.25,
+      "esneklik": 1.0,
+      "kdv": 0.1
+    },
+    {
+      "id": "cocuk",
+      "ad": "Çocuk tıraşı",
+      "refFiyat": 250,
+      "maliyet": 14,
+      "pay": 0.1,
+      "esneklik": 1.2,
+      "kdv": 0.1
+    }
+  ],
+  "paketler": {
+    "ekonomik": {
+      "ad": "Sade",
+      "maliyet": 160000,
+      "dekor": 0.45,
+      "sandalye": 2
+    },
+    "standart": {
+      "ad": "Standart",
+      "maliyet": 280000,
+      "dekor": 0.62,
+      "sandalye": 3
+    },
+    "iddiali": {
+      "ad": "Erkek bakım salonu",
+      "maliyet": 520000,
+      "dekor": 0.82,
+      "sandalye": 4
+    }
+  },
+  "ekipman": {
+    "ad": "Hidrolik koltuk ve şampuan ünitesi",
+    "maliyet": 120000,
+    "kaliteArtisi": 0.07
+  },
+  "yenilemeOrani": 0.3,
+  "dekorAsinma": 0.005,
+  "talep": {
+    "kisiBasiAylikZiyaret": 0.3,
+    "kisiBasiUrun": 1.0,
+    "disariSecenekFaydasi": 1.6,
+    "sezonsallik": [
+      0.9,
+      0.9,
+      0.98,
+      1.0,
+      1.05,
+      1.08,
+      1.0,
+      0.95,
+      1.05,
+      1.0,
+      0.95,
+      1.1
+    ]
+  },
+  "kapasite": {
+    "kisiSaatBasiMusteri": 1.2,
+    "yerSaatBasiMusteri": 1.2
+  },
+  "giderler": {
+    "faturaSabit": 7000,
+    "faturaSaatBasi": 12,
+    "faturaMusteriBasi": 2,
+    "sarfMusteriBasi": 25
+  },
+  "stok": {
+    "az": {
+      "fire": 0.0,
+      "kayipTalep": 0.03
+    },
+    "normal": {
+      "fire": 0.02,
+      "kayipTalep": 0.0
+    },
+    "bol": {
+      "fire": 0.05,
+      "kayipTalep": 0.0
+    }
+  },
+  "personel": {
+    "cirak": "Kalfa",
+    "deneyimli": "Usta berber"
+  },
+  "rakipler": [
+    {
+      "ad": "Klasik Berber",
+      "yerId": "berber",
+      "kalite": 0.58,
+      "bilinirlik": 0.75,
+      "memnuniyet": 0.66,
+      "konum": 0.6,
+      "fiyatEndeksi": 0.95,
+      "kapasite": 1400
+    },
+    {
+      "ad": "Kuaför Salonu",
+      "kalite": 0.65,
+      "bilinirlik": 0.6,
+      "memnuniyet": 0.62,
+      "konum": 0.5,
+      "fiyatEndeksi": 1.2,
+      "kapasite": 1200
+    },
+    {
+      "ad": "Ucuz Tıraş",
+      "kalite": 0.42,
+      "bilinirlik": 0.5,
+      "memnuniyet": 0.55,
+      "konum": 0.4,
+      "fiyatEndeksi": 0.75,
+      "kapasite": 1500
+    }
+  ],
+  "yeniRakip": {
+    "ad": "Barber Studio",
+    "kalite": 0.68,
+    "bilinirlik": 0.3,
+    "memnuniyet": 0.65,
+    "konum": 0.8,
+    "fiyatEndeksi": 1.1,
+    "kapasite": 1300
+  },
+  "ustaBagliligi": 0.06
+}
