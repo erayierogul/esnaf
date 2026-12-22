@@ -17,7 +17,11 @@ export interface Bina {
   renk: string;
   /** Zemin katında dükkân varsa onun kimliği */
   dukkanId?: string;
+  /** Dükkânın vitrininin baktığı yön */
+  on?: Yon;
 }
+
+export type Yon = "kuzey" | "guney" | "bati" | "dogu";
 
 export interface DukkanYeri {
   id: string; // ör. "bahcelievler-3-12"
@@ -65,8 +69,8 @@ const ILCE_PLANI: { ad: string; karakter: Ilce["karakter"]; kira: number }[][] =
 ];
 const ILCE_BLOK = 4;
 
-const CEPHE = ["#efe3cf", "#e7d7c1", "#d9c7b0", "#efe9df", "#e4d2bd", "#f0dcc5", "#d8dde2", "#e2d6cc"];
-const CAM = ["#8fb3c9", "#7ea4bd", "#9cc0cf", "#6f93ab", "#a8c4d4"];
+const CEPHE = ["#f1e2c6", "#e8c9a8", "#d9a98a", "#f3ede2", "#c9d6c3", "#e6b9a6", "#cfdbe3", "#f0d79e", "#d8c3d6", "#bfcfb5", "#e9d1b5", "#c2d3dc"];
+const CAM = ["#4f8fb8", "#3f7fa6", "#5aa3b5", "#35688f", "#6a9cc4", "#3d8c8c"];
 const ESNAF = [
   { ad: "Bakkal", is: "bakkal" }, { ad: "Fırın", is: "firin" }, { ad: "Berber", is: "berber" }, { ad: "Kafe", is: "kafe" },
   { ad: "Büfe", is: "bufe" }, { ad: "Eczane", is: "diger" }, { ad: "Kırtasiye", is: "diger" }, { ad: "Manav", is: "diger" },
@@ -179,7 +183,7 @@ export function haritaUret(tohum = 2026): Harita {
     }
   }
 
-  function dukkanEkle(b: Bina, ilce: Ilce, konum: number, yon: string, boyut: "kucuk" | "buyuk" = b.tur === "buyuk" ? "buyuk" : "kucuk") {
+  function dukkanEkle(b: Bina, ilce: Ilce, konum: number, yon: Yon, boyut: "kucuk" | "buyuk" = b.tur === "buyuk" ? "buyuk" : "kucuk") {
     const no = (ilceNo.get(ilce.id) ?? 0) + 1;
     ilceNo.set(ilce.id, no);
     const id = `${ilce.id}-${no}`;
@@ -188,7 +192,7 @@ export function haritaUret(tohum = 2026): Harita {
     const yakin = yollar
       .map((y) => ({ y, d: y.x0 === y.x1 ? Math.abs(b.x - y.x0) : Math.abs(b.z - y.z0) }))
       .sort((a, c) => a.d - c.d)[0].y;
-    void yon;
+    b.on = yon;
     const taban = boyut === "buyuk" ? 48000 : 26000;
     const esnafVar = r() < 0.55;
     dukkanlar.push({

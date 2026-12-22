@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { haritaUret, type DukkanYeri, type YerDurumu } from "./harita";
 import { Sehir } from "./sehir";
+import { Giris, OyuncuMenusu, type GirisModu } from "./Giris";
+import { oturumdakiOyuncu, type Oyuncu } from "./hesap";
+import { sb } from "../online/sunucu";
 import { rngFrom } from "../engine/rng";
 import "../ui/stil.css";
 import "./sehir.css";
@@ -18,6 +21,23 @@ function Deneme() {
   const [ilce, setIlce] = useState("Bahçelievler");
   const [benim, setBenim] = useState<string | null>(null);
   const [sekme, setSekme] = useState<Sekme>("ozet");
+  const [oyuncu, setOyuncu] = useState<Oyuncu | null>(null);
+  const [hazir, setHazir] = useState(false);
+  const [giris, setGiris] = useState<{ mod: GirisModu; misafirden?: boolean } | null>(null);
+
+  // Oturum: açık oturum varsa doğrudan şehre, yoksa giriş ekranı
+  useEffect(() => {
+    oturumdakiOyuncu().then((o) => { setOyuncu(o); if (!o) setGiris({ mod: "giris" }); setHazir(true); }).catch(() => { setGiris({ mod: "giris" }); setHazir(true); });
+    const { data } = sb.auth.onAuthStateChange((olay, s) => {
+      if (olay === "PASSWORD_RECOVERY") setGiris({ mod: "yeniSifre" });
+      else if (olay === "SIGNED_IN" && s && location.hash.includes("access_token")) {
+        // E-posta doğrulama bağlantısından dönüş
+        history.replaceState(null, "", location.pathname);
+        setTimeout(() => oturumdakiOyuncu(s).then((o) => { if (o) { setOyuncu(o); setGiris(null); } }), 0);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   // Denemede sahte oyuncular: kiralık yerlerin bir kısmını başka oyuncular tutmuş gibi göster
   const oyuncular = useMemo(() => {
     const r = rngFrom(5), m = new Map<string, string>();
@@ -57,7 +77,13 @@ function Deneme() {
         <span><i style={{ background: "#2f6fb3" }} />Oyuncu</span>
         <span><i style={{ background: "#1f9d6b" }} />Senin</span>
       </div>
-      {!secili && <div className="yonlendirme">Kaydırmak için sürükle, simgeye dokun.</div>}
+      {oyuncu && !giris && <OyuncuMenusu oyuncu={oyuncu} onKaydet={() => setGiris({ mod: "kayit", misafirden: true })} onCikti={() => { setOyuncu(null); setBenim(null); setSecili(null); setGiris({ mod: "giris" }); }} />}
+      {hazir && giris && (
+        <Giris key={giris.mod + (giris.misafirden ? "m" : "")} ilkMod={giris.mod} misafirdenKayit={giris.misafirden}
+          onGirdi={(o) => { setOyuncu(o); setGiris(null); }}
+          onKapat={oyuncu && giris.mod !== "yeniSifre" ? () => setGiris(null) : undefined} />
+      )}
+      {!secili && !giris && <div className="yonlendirme">Kaydırmak için sürükle, simgeye dokun.</div>}
       {secili && durum && (
         <div className="sayfa" role="dialog">
           <div className="sayfa-ust">
