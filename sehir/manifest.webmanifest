@@ -1,0 +1,15 @@
+{
+  "name": "Esnaf Simülasyonu",
+  "short_name": "Esnaf",
+  "description": "Ankara'da gerçek vergi ve SGK kurallarıyla esnaflık",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b2530",
+  "theme_color": "#1b2530",
+  "lang": "tr",
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

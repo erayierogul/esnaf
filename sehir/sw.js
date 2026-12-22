@@ -1,0 +1,18 @@
+// Esnaf Simülasyonu bildirim çalışanı: sunucudan gelen Web Push'u gösterir, dokununca oyunu açar.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { metin: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.baslik || "Esnaf Simülasyonu", {
+    body: d.metin || "", icon: "./ikon-192.png", badge: "./ikon-192.png", tag: d.etiket || "esnaf", renotify: true, data: { url: d.url || "./" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
+    for (const c of l) if (c.url.includes("/esnaf/sehir") && "focus" in c) return c.focus();
+    return self.clients.openWindow(url);
+  }));
+});
