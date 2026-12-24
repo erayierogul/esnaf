@@ -5,7 +5,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { metin: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.baslik || "Mahalle Hayatı", {
-    body: d.metin || "", icon: "./ikon-192.png", badge: "./ikon-192.png", tag: d.etiket || "esnaf", renotify: true, data: { url: d.url || "./" },
+    body: d.metin || "", icon: "./ikon-192.png?v=2", badge: "./ikon-192.png?v=2", tag: d.etiket || "esnaf", renotify: true, data: { url: d.url || "./" },
   }));
 });
 self.addEventListener("notificationclick", (e) => {
