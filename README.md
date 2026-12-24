@@ -1,4 +1,4 @@
-# Esnaf Simülasyonu
+# Mahalle Hayatı
 
 Oyun: https://erayierogul.github.io/esnaf/
 

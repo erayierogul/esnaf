@@ -1,6 +1,6 @@
 {
-  "name": "Esnaf Simülasyonu",
-  "short_name": "Esnaf",
+  "name": "Mahalle Hayatı",
+  "short_name": "Mahalle Hayatı",
   "description": "Ankara'da gerçek vergi ve SGK kurallarıyla esnaflık",
   "start_url": "./",
   "scope": "./",
