@@ -12,7 +12,7 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "./";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
-    for (const c of l) if (c.url.includes("/esnaf/sehir") && "focus" in c) return c.focus();
+    for (const c of l) if (c.url.includes("/sehir") && "focus" in c) return c.focus();
     return self.clients.openWindow(url);
   }));
 });

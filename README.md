@@ -1,5 +1,5 @@
 # Mahalle Hayatı
 
-Oyun: https://erayierogul.github.io/esnaf/
+Oyun: https://mahallehayati.com.tr/
 
 Bu depo yalnızca derlenmiş oyun sayfasını içerir.
